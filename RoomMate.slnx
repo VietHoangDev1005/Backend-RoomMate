@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="RoomMate.Application/RoomMate.Application.csproj" />
+    <Project Path="RoomMate.Domain/RoomMate.Domain.csproj" />
+    <Project Path="RoomMate.Infrastructure/RoomMate.Infrastructure.csproj" />
+    <Project Path="RoomMate.Presentation/RoomMate.Presentation.csproj" />
+  </Folder>
+</Solution>

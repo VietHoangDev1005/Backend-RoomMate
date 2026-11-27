@@ -1,0 +1,6 @@
+@RoomMate.Presentation_HostAddress = http://localhost:5163
+
+GET {{RoomMate.Presentation_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
