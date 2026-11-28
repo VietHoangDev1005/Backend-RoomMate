@@ -22,7 +22,8 @@ namespace RoomMate.Tests.Infrastructure;
 /// thay bộ gửi email bằng bản giả để đọc mã OTP và thay đồng hồ bằng FakeTimeProvider để thử các mốc thời gian.
 /// Chuỗi kết nối gốc lấy từ biến môi trường ROOMMATE_TEST_DB, nếu không có thì từ ConnectionStrings:LocalConnection
 /// trong RoomMate.Presentation/appsettings.Development.json. Không bao giờ chạy trên database Supabase dùng chung.
-/// OTP lưu trên Redis thật (ConnectionStrings:Redis) với tiền tố khóa riêng cho mỗi lần chạy, xóa sạch khi xong.
+/// OTP mặc định lưu trong bộ nhớ (InMemoryOtpStore) để không tốn lượt lệnh Redis Upstash. Đặt ROOMMATE_TEST_REDIS=1 (CI làm vậy,
+/// với Redis container) thì dùng Redis thật qua ConnectionStrings:Redis, tiền tố khóa riêng cho mỗi lần chạy, xóa sạch khi xong.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
@@ -39,6 +40,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public string ConnectionString { get; private set; } = "";
 
     public string RedisKeyPrefix { get; } = $"roommate-test:{Guid.NewGuid():N}:";
+
+    /// <summary>Chỉ bật trên CI (Redis container); trên máy không gọi Redis Upstash.</summary>
+    public static bool UseRealRedis => Environment.GetEnvironmentVariable("ROOMMATE_TEST_REDIS") == "1";
 
     public IOtpStore OtpStore => Services.GetRequiredService<IOtpStore>();
 
@@ -76,6 +80,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     async Task IAsyncLifetime.DisposeAsync()
     {
+        if (!UseRealRedis)
+        {
+            await base.DisposeAsync();
+            return;
+        }
+
         // Xóa mọi khóa Redis của lần chạy test này.
         var redis = Services.GetRequiredService<IConnectionMultiplexer>();
         var server = redis.GetServer(redis.GetEndPoints()[0]);
@@ -99,6 +109,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IAdministrativeDivisionSource>(Divisions);
             services.RemoveAll<IPushSender>();
             services.AddSingleton<IPushSender>(Push);
+            if (!UseRealRedis)
+            {
+                // Bỏ luôn kết nối Redis để chắc chắn test trên máy không gửi lệnh nào lên Upstash.
+                services.RemoveAll<IConnectionMultiplexer>();
+                services.RemoveAll<IOtpStore>();
+                services.AddSingleton<IOtpStore, InMemoryOtpStore>();
+            }
         });
     }
 
