@@ -25,3 +25,5 @@ public record AuthResponse(
     string RefreshToken,
     DateTime RefreshTokenExpiresAt,
     UserResponse User);
+
+public record MessageResponse(string Message);

@@ -27,6 +27,9 @@ public class OtpSettings
     /// <summary>Thời gian khóa email sau khi gửi đủ 5 lần mà chưa xác minh.</summary>
     public int LockHours { get; set; } = 24;
 
+    /// <summary>BR-09: tài khoản chưa xác minh quá 12 giờ bị job nền xóa hẳn.</summary>
+    public int UnverifiedAccountLifetimeHours { get; set; } = 12;
+
     /// <summary>Tài khoản đã xóa: email và số điện thoại đăng ký lại được sau 24 giờ (BR-08).</summary>
     public int DeletedAccountReuseHours { get; set; } = 24;
 }

@@ -14,6 +14,33 @@ public interface IAuthService
 
     /// <summary>Nhập đúng OTP thì kích hoạt tài khoản và đăng nhập luôn.</summary>
     Task<AuthResponse> VerifyRegisterOtpAsync(VerifyOtpRequest request, ClientInfo client, CancellationToken ct);
+
+    /// <summary>FR-AUTH-02: đăng nhập bằng email hoặc số điện thoại; sai 5 lần liên tiếp thì khóa 15 phút (BR-05).</summary>
+    Task<AuthResponse> LoginAsync(LoginRequest request, ClientInfo client, CancellationToken ct);
+
+    /// <summary>BR-06: đổi refresh token lấy cặp token mới; token cũ bị thu hồi.</summary>
+    Task<AuthResponse> RefreshAsync(RefreshTokenRequest request, ClientInfo client, CancellationToken ct);
+
+    /// <summary>FR-AUTH-05: đăng xuất thiết bị hiện tại.</summary>
+    Task LogoutAsync(RefreshTokenRequest request, CancellationToken ct);
+
+    /// <summary>FR-AUTH-05: đăng xuất tất cả thiết bị.</summary>
+    Task LogoutAllAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>FR-AUTH-03: gửi OTP đặt lại mật khẩu về email của tài khoản.</summary>
+    Task<OtpSentResponse> ForgotPasswordAsync(ForgotPasswordRequest request, ClientInfo client, CancellationToken ct);
+
+    /// <summary>FR-AUTH-03: đặt mật khẩu mới bằng OTP; thu hồi mọi phiên (BR-06).</summary>
+    Task<MessageResponse> ResetPasswordAsync(ResetPasswordRequest request, ClientInfo client, CancellationToken ct);
+
+    /// <summary>FR-AUTH-04: đổi mật khẩu khi đã đăng nhập; thu hồi phiên cũ, cấp phiên mới cho thiết bị này.</summary>
+    Task<AuthResponse> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, ClientInfo client, CancellationToken ct);
+
+    /// <summary>FR-AUTH-08: gửi OTP về email mới (cần nhập lại mật khẩu).</summary>
+    Task<OtpSentResponse> RequestEmailChangeAsync(Guid userId, ChangeEmailRequest request, ClientInfo client, CancellationToken ct);
+
+    /// <summary>FR-AUTH-08: nhập đúng OTP thì đổi email.</summary>
+    Task<UserResponse> VerifyEmailChangeAsync(Guid userId, VerifyChangeEmailRequest request, CancellationToken ct);
 }
 
 public record EmailMessage(string ToEmail, string ToName, string Subject, string HtmlBody, string TextBody);
@@ -42,4 +69,7 @@ public record IssuedTokens(
 public interface ITokenService
 {
     IssuedTokens Issue(User user, DateTime now);
+
+    /// <summary>Băm refresh token (SHA-256) để tra trong database; database chỉ lưu bản băm.</summary>
+    string HashRefreshToken(string refreshToken);
 }

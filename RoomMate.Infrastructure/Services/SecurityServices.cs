@@ -44,8 +44,9 @@ public sealed class TokenService(IOptions<JwtSettings> options) : ITokenService
         var accessToken = new JwtSecurityTokenHandler().WriteToken(jwt);
 
         var refreshToken = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(64));
-        var refreshHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(refreshToken)));
-
-        return new IssuedTokens(accessToken, accessExpires, refreshToken, refreshHash, now.AddDays(_jwt.RefreshTokenExpiryDays));
+        return new IssuedTokens(accessToken, accessExpires, refreshToken, HashRefreshToken(refreshToken), now.AddDays(_jwt.RefreshTokenExpiryDays));
     }
+
+    public string HashRefreshToken(string refreshToken) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
 }

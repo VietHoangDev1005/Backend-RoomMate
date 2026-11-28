@@ -77,6 +77,44 @@ public static partial class AuthValidator
         return (email!, code);
     }
 
+    /// <summary>
+    /// Ô Tài khoản (FR-AUTH-02): có ký tự @ thì là email (chữ thường), còn lại chuẩn hóa thành số điện thoại +84.
+    /// Trả về (null, null) nếu không phải email hay số điện thoại hợp lệ.
+    /// </summary>
+    public static (string? Email, string? Phone) ParseAccount(string? account)
+    {
+        var value = account?.Trim() ?? "";
+        if (value.Contains('@'))
+            return value.Length <= 254 && EmailRegex().IsMatch(value) ? (value.ToLowerInvariant(), null) : (null, null);
+        return (null, NormalizeVietnamesePhone(value));
+    }
+
+    /// <summary>Ô Tài khoản bắt buộc và phải là email hoặc số điện thoại hợp lệ (quên mật khẩu).</summary>
+    public static (string? Email, string? Phone) ValidateAccount(string? account)
+    {
+        var parsed = ParseAccount(account);
+        if (parsed is (null, null))
+            ThrowIfAny(new() { ["account"] = [string.IsNullOrWhiteSpace(account)
+                ? "Email or phone number is required."
+                : "Enter a valid email address or Vietnamese mobile number."] });
+        return parsed;
+    }
+
+    public static string ValidateOtpCode(string? code)
+    {
+        var value = code?.Trim() ?? "";
+        if (!OtpRegex().IsMatch(value)) ThrowIfAny(new() { ["code"] = [$"Verification code must be exactly {OtpLength} digits."] });
+        return value;
+    }
+
+    /// <summary>Mật khẩu mới phải theo BR-05; lỗi trả về theo tên trường <paramref name="field"/>.</summary>
+    public static string ValidateNewPassword(string? password, string field)
+    {
+        var error = ValidatePassword(password ?? "");
+        if (error is not null) ThrowIfAny(new() { [field] = [error] });
+        return password!;
+    }
+
     /// <summary>BR-05: 8-64 ký tự, có ít nhất một chữ cái, một chữ số và một ký tự đặc biệt.</summary>
     public static string? ValidatePassword(string password)
     {

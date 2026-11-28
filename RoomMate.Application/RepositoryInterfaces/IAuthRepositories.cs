@@ -7,6 +7,23 @@ public interface IUserRepository
     /// <summary>Tài khoản chưa xóa có email này (so sánh không phân biệt hoa thường).</summary>
     Task<User?> GetByEmailAsync(string email, CancellationToken ct);
 
+    /// <summary>Tài khoản chưa xóa có số điện thoại E.164 này.</summary>
+    Task<User?> GetByPhoneAsync(string phone, CancellationToken ct);
+
+    Task<User?> GetByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// BR-05: giữ chỗ một lần thử đăng nhập trước khi kiểm tra mật khẩu (nguyên tử trong database), để nhiều request song song
+    /// không thử được quá <paramref name="maxAttempts"/> mật khẩu. Trả về số lần thử liên tiếp hiện tại, null nếu đang bị khóa.
+    /// </summary>
+    Task<int?> TryReserveLoginAttemptAsync(Guid userId, DateTime now, int maxAttempts, CancellationToken ct);
+
+    /// <summary>Khóa đăng nhập tới <paramref name="until"/> và đặt lại bộ đếm lần sai.</summary>
+    Task LockLoginAsync(Guid userId, DateTime until, CancellationToken ct);
+
+    /// <summary>Đăng nhập thành công: đặt lại bộ đếm lần sai, bỏ khóa, ghi thời điểm đăng nhập.</summary>
+    Task ResetLoginAttemptsAsync(Guid userId, DateTime now, CancellationToken ct);
+
     /// <summary>Số điện thoại đang thuộc một tài khoản chưa xóa khác.</summary>
     Task<bool> IsPhoneTakenAsync(string phone, Guid? exceptUserId, CancellationToken ct);
 
@@ -16,6 +33,26 @@ public interface IUserRepository
     void Add(User user);
 
     void Remove(User user);
+
+    /// <summary>BR-08: đang là thành viên đang ở của một lượt thuê hoạt động, hoặc là chủ trọ của lượt thuê đang hoạt động.</summary>
+    Task<bool> HasActiveTenancyAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>BR-08, BR-64: còn lượt thuê nào mà số dư chia tiền của người dùng khác 0.</summary>
+    Task<bool> HasOutstandingBalanceAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Tắt hồ sơ ở ghép (khi xóa tài khoản).</summary>
+    Task DeactivateRoommateProfileAsync(Guid userId, DateTime now, CancellationToken ct);
+
+    /// <summary>BR-09: xóa hẳn tài khoản chưa xác minh tạo trước <paramref name="createdBefore"/>; trả về số tài khoản đã xóa.</summary>
+    Task<int> DeleteUnverifiedCreatedBeforeAsync(DateTime createdBefore, CancellationToken ct);
+}
+
+public interface ICampusRepository
+{
+    /// <summary>Cơ sở trường chưa bị ẩn (BR-83: mục bị ẩn không xuất hiện trong lựa chọn mới).</summary>
+    Task<Campus?> GetVisibleAsync(Guid id, CancellationToken ct);
+
+    Task<Campus?> GetAsync(Guid id, CancellationToken ct);
 }
 
 /// <summary>Một mã OTP đang chờ xác minh.</summary>
@@ -55,6 +92,14 @@ public interface IOtpStore
 public interface IRefreshTokenRepository
 {
     void Add(RefreshToken token);
+
+    Task<RefreshToken?> GetByHashAsync(string tokenHash, CancellationToken ct);
+
+    /// <summary>Thu hồi một token nếu nó chưa bị thu hồi (nguyên tử); false nếu request khác đã dùng hoặc thu hồi trước.</summary>
+    Task<bool> TryRevokeAsync(Guid tokenId, DateTime now, Guid? replacedByTokenId, CancellationToken ct);
+
+    /// <summary>Thu hồi mọi refresh token còn hiệu lực của người dùng (đổi/đặt lại mật khẩu, đăng xuất tất cả - BR-06).</summary>
+    Task RevokeAllAsync(Guid userId, DateTime now, CancellationToken ct);
 }
 
 public interface IExternalLogRepository
