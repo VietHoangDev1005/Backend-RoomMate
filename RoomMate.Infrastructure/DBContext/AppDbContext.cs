@@ -1549,6 +1549,10 @@ public partial class AppDbContext : DbContext
                 .HasColumnName("lock_reason");
             entity.Property(e => e.LockedAt).HasColumnName("locked_at");
             entity.Property(e => e.LoginLockedUntil).HasColumnName("login_locked_until");
+            entity.Property(e => e.MutedPushTypes)
+                .HasDefaultValueSql("'{}'::text[]")
+                .HasComment("Các loại thông báo đẩy người dùng đã tắt (FR-NOTI-03); thông báo trong app vẫn lưu.")
+                .HasColumnName("muted_push_types");
             entity.Property(e => e.PasswordHash)
                 .HasMaxLength(256)
                 .HasColumnName("password_hash");

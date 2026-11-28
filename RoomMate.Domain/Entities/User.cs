@@ -74,6 +74,11 @@ public partial class User
 
     public DateTime? DeletedAt { get; set; }
 
+    /// <summary>
+    /// Các loại thông báo đẩy người dùng đã tắt (FR-NOTI-03); thông báo trong app vẫn lưu.
+    /// </summary>
+    public List<string> MutedPushTypes { get; set; } = null!;
+
     public virtual ICollection<Appointment> AppointmentCancelledBies { get; set; } = new List<Appointment>();
 
     public virtual ICollection<Appointment> AppointmentLandlords { get; set; } = new List<Appointment>();
