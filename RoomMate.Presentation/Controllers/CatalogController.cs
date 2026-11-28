@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using RoomMate.Application.ServiceInterfaces;
 using RoomMate.Domain.DTO.ResponseModel;
+using RoomMate.Domain.Exceptions;
 
 namespace RoomMate.Presentation.Controllers;
 
@@ -23,9 +24,7 @@ public sealed class CatalogController(ICatalogService catalog) : ControllerBase
     [HttpGet("locations/wards/{id:int}")]
     [ProducesResponseType<WardDetailResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetWard(int id, CancellationToken ct) =>
-        await catalog.GetWardAsync(id, ct) is { } ward
-            ? Ok(ward)
-            : NotFound(new { code = "WARD_NOT_FOUND", message = "Ward not found." });
+        Ok(await catalog.GetWardAsync(id, ct) ?? throw new AppException(404, "WARD_NOT_FOUND", "Ward not found."));
 
     /// <summary>Cơ sở trường chưa ẩn; q tìm theo tên trường, tên viết tắt hoặc tên cơ sở (gõ không dấu vẫn ra).</summary>
     [HttpGet("campuses")]

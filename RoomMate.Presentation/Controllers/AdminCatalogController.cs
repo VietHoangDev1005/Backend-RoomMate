@@ -4,6 +4,7 @@ using RoomMate.Application.ServiceInterfaces;
 using RoomMate.Domain.DTO.RequestModel;
 using RoomMate.Domain.DTO.ResponseModel;
 using RoomMate.Domain.Enums;
+using RoomMate.Domain.Exceptions;
 
 namespace RoomMate.Presentation.Controllers;
 
@@ -65,7 +66,8 @@ public sealed class AdminCatalogController(IAdminCatalogService catalog) : Contr
     public async Task<IActionResult> ImportCampuses(IFormFile? file, CancellationToken ct)
     {
         if (file is null || file.Length == 0 || file.Length > MaxCsvBytes)
-            return BadRequest(new { code = "VALIDATION_FAILED", message = "Upload a CSV file of at most 1 MB in the \"file\" field." });
+            throw new AppException(400, "VALIDATION_FAILED", "One or more fields are invalid.")
+            { Errors = new Dictionary<string, string[]> { ["file"] = ["Upload a CSV file of at most 1 MB in the \"file\" field."] } };
 
         using var reader = new StreamReader(file.OpenReadStream(), System.Text.Encoding.UTF8);
         return Ok(await catalog.ImportCampusesAsync(UserId(), await reader.ReadToEndAsync(ct), ct));

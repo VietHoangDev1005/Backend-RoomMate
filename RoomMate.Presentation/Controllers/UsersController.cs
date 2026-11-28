@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using RoomMate.Application.ServiceInterfaces;
 using RoomMate.Domain.DTO.RequestModel;
 using RoomMate.Domain.DTO.ResponseModel;
+using RoomMate.Domain.Exceptions;
 
 namespace RoomMate.Presentation.Controllers;
 
@@ -25,7 +26,7 @@ public sealed class UsersController(IUserService userService, IAuthService authS
 
     /// <summary>Xóa tài khoản (nhập lại mật khẩu).</summary>
     [HttpDelete]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteAccount(DeleteAccountRequest request, CancellationToken ct)
     {
         await userService.DeleteAccountAsync(UserId(), request, ct);
@@ -36,9 +37,8 @@ public sealed class UsersController(IUserService userService, IAuthService authS
     [HttpGet("payout-account")]
     [ProducesResponseType<PayoutAccountResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPayoutAccount(CancellationToken ct) =>
-        await userService.GetPayoutAccountAsync(UserId(), ct) is { } account
-            ? Ok(account)
-            : NotFound(new { code = "PAYOUT_ACCOUNT_NOT_FOUND", message = "You haven't added a payout account yet." });
+        Ok(await userService.GetPayoutAccountAsync(UserId(), ct)
+            ?? throw new AppException(404, "PAYOUT_ACCOUNT_NOT_FOUND", "You haven't added a payout account yet."));
 
     /// <summary>Khai báo hoặc sửa tài khoản nhận tiền.</summary>
     [HttpPut("payout-account")]
@@ -47,7 +47,7 @@ public sealed class UsersController(IUserService userService, IAuthService authS
         Ok(await userService.SavePayoutAccountAsync(UserId(), request, ct));
 
     [HttpDelete("payout-account")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> DeletePayoutAccount(CancellationToken ct)
     {
         await userService.DeletePayoutAccountAsync(UserId(), ct);
