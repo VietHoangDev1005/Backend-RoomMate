@@ -85,6 +85,30 @@ mỗi lần chạy, lấy chuỗi kết nối từ `ConnectionStrings:LocalConne
 đồng hồ giả. OTP dùng Redis thật trong `ConnectionStrings:Redis` với tiền tố khóa riêng cho mỗi lần chạy, xóa sạch khi xong.
 Test không bao giờ chạy trên Supabase. Redis lỗi thì API trả 503 `SERVICE_UNAVAILABLE`.
 
+## Đăng tin (FR-LIST-01 đến FR-LIST-06)
+
+| Endpoint | Việc |
+|---|---|
+| `GET /api/locations/provinces` | Tỉnh/thành (công khai, lấy từ bảng `wards`) |
+| `GET /api/locations/provinces/{code}/wards` | Xã/phường của tỉnh |
+| `GET /api/amenities` | Tiện ích chưa bị ẩn |
+| `POST/GET /api/landlord/properties`, `GET/PUT/DELETE /api/landlord/properties/{id}` | Dãy trọ (Bearer, vai trò Landlord). `curfewTime` dạng `"HH:mm"` hoặc null; vị trí ghim bằng `latitude`, `longitude` |
+| `POST /api/landlord/properties/{id}/rooms` | Tạo phòng = gửi duyệt (Chờ duyệt). 3-15 ảnh `{ publicId, url }` https jpg/png/webp, ảnh đầu là ảnh bìa |
+| `GET /api/landlord/rooms?propertyId=&approvalStatus=&status=` | Phòng của tôi, có lọc |
+| `GET/PUT/DELETE /api/landlord/rooms/{id}` | Xem, sửa, xóa mềm phòng |
+| `PATCH /api/landlord/rooms/{id}/status` | `{ status, availableFrom? }`: Available, AvailableSoon (ngày trống trong 60 ngày tới), Rented, Hidden |
+| `POST /api/landlord/rooms/{id}/confirm-available` | Xác nhận phòng vẫn còn trống (BR-15); phòng bị ẩn hiển thị lại |
+
+Quy tắc: chỉ Chủ trọ đã xác minh, có họ tên và số điện thoại mới đăng được (BR-10). Tin Đã duyệt sửa tiêu đề, mô tả,
+giá thuê, tiền cọc hoặc ảnh thì về Chờ duyệt; sửa địa chỉ/vị trí dãy trọ đưa mọi phòng Đã duyệt của dãy về Chờ duyệt và
+xóa thời gian đi đến trường đã tính; tin Bị từ chối sửa là gửi lại (BR-11, BR-18). Không mở lại hay xóa phòng/dãy đang có
+lượt thuê hoạt động (BR-14, BR-17). Mô tả không được chứa số điện thoại hoặc đường link (BR-12).
+
+**Job nền `ListingMaintenanceJob`** (mỗi giờ): phòng Sắp trống đến ngày trống (giờ Việt Nam) chuyển Còn trống; tin Đã duyệt
+không cập nhật hoặc xác nhận trong 45 ngày chuyển Ẩn. Chưa có nhắc ở mốc 30 ngày (chờ hệ thống thông báo FR-NOTI).
+
+Bảng `wards` cần dữ liệu (import CSV, FR-ADM-07) thì chủ trọ mới chọn được xã/phường khi tạo dãy trọ.
+
 ## Database dùng chung cho team trên Supabase (gói Free)
 
 Project Supabase `RoomMate` (ref `pijesgezfmfygpgqsvcm`, vùng Singapore, PostgreSQL 17) đã được áp `database/schema.sql`.
