@@ -177,7 +177,28 @@ trước - BR-21), `page`.
 
 Lượt xem (BR-26): mỗi người (hoặc mỗi thiết bị với Khách) một lượt mỗi phòng trong 24 giờ, chủ trọ xem tin của mình không tính.
 Nước tính theo m³ mà không nhập `waterM3` thì ước tính giả định 4 m³/người (`waterAssumed: true`).
-Chưa làm ở mục này: lọc theo trường và bản đồ (FR-SRCH-03, 06), chia sẻ link (FR-SRCH-11, phía app/web dùng `GET /api/rooms/{id}`).
+Chia sẻ link (FR-SRCH-11) làm ở app/web, dùng `GET /api/rooms/{id}`.
+
+### Lọc theo trường và bản đồ (FR-SRCH-03, FR-SRCH-06, BR-21 đến BR-24)
+
+| Tham số / endpoint | Việc |
+|---|---|
+| `campusId` + `radiusKm` (1, 2, 3, 5, 10) | Dãy trọ trong bán kính đường chim bay tới cơ sở trường |
+| `campusId` + `maxMinutes` (10, 15, 20, 30) + `travelMode` (walk, bike, motorbike) | Theo thời gian đi (ước tính); dãy trọ chưa có thời gian đi bị bỏ qua (BR-24) |
+| `sort=nearest` | Gần cơ sở đã chọn nhất (bắt buộc có `campusId`) |
+| `north`, `south`, `east`, `west` | "Tìm trong khu vực này" theo khung bản đồ |
+| `GET /api/rooms/map` | Cùng bộ lọc; mỗi dãy trọ là một pin với giá thấp nhất và số phòng, tối đa 500 pin; client tự gom cụm |
+
+Khi lọc theo trường, mỗi thẻ phòng có `campus` (khoảng cách chim bay, số phút đi bộ, xe đạp, xe máy).
+
+Cách tính:
+- Khoảng cách đường chim bay (PostGIS) tới mọi cơ sở trường chưa ẩn trong 10 km được ghi vào `property_campus_travel` ngay
+  khi tạo hoặc dời dãy trọ, và khi Admin thêm, dời hoặc hiện lại cơ sở trường (BR-23).
+- `TravelTimeJob` (mỗi 30 phút) gọi OpenRouteService Matrix: đi bộ `foot-walking`, xe đạp `cycling-regular`, xe máy
+  `driving-car` (BR-22), mỗi dãy trọ 3 request. Mỗi request ghi `external_logs` để đếm hạn mức (NFR-12).
+- ORS lỗi hoặc hết `OpenRouteService:DailyRequestLimit` (mặc định 500) thì dừng tới 0:00 hôm sau giờ Việt Nam (BR-24).
+- Cần `OpenRouteService:ApiKey` (đăng ký miễn phí ở openrouteservice.org → Dashboard → Tokens) trong
+  `appsettings.Development.json` hoặc biến môi trường `OpenRouteService__ApiKey`. Thiếu key thì chỉ có khoảng cách chim bay.
 
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
 
