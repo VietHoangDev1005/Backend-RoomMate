@@ -43,7 +43,7 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
 
     /// <summary>Đăng xuất thiết bị hiện tại (thu hồi refresh token gửi lên).</summary>
     [HttpPost("logout")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Logout(RefreshTokenRequest request, CancellationToken ct)
     {
         await authService.LogoutAsync(request, ct);
@@ -53,7 +53,7 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
     /// <summary>Đăng xuất tất cả thiết bị (cần access token).</summary>
     [Authorize]
     [HttpPost("logout-all")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> LogoutAll(CancellationToken ct)
     {
         await authService.LogoutAllAsync(CurrentUserId(), ct);

@@ -22,7 +22,7 @@ public sealed class NotificationsController(INotificationService notifications) 
     public async Task<IActionResult> UnreadCount(CancellationToken ct) => Ok(await notifications.GetUnreadCountAsync(UserId(), ct));
 
     [HttpPost("api/notifications/{id:guid}/read")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> MarkRead(Guid id, CancellationToken ct)
     {
         await notifications.MarkReadAsync(UserId(), id, ct);
@@ -30,7 +30,7 @@ public sealed class NotificationsController(INotificationService notifications) 
     }
 
     [HttpPost("api/notifications/read-all")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> MarkAllRead(CancellationToken ct)
     {
         await notifications.MarkAllReadAsync(UserId(), ct);
@@ -39,7 +39,7 @@ public sealed class NotificationsController(INotificationService notifications) 
 
     /// <summary>Gắn token FCM của thiết bị: { refreshToken của phiên này, fcmToken, platform: Android|Ios|Web }.</summary>
     [HttpPut("api/users/me/push-token")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> RegisterPushToken(PushTokenRequest request, CancellationToken ct)
     {
         await notifications.RegisterPushTokenAsync(UserId(), request, ct);
@@ -47,7 +47,7 @@ public sealed class NotificationsController(INotificationService notifications) 
     }
 
     [HttpDelete("api/users/me/push-token")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> RemovePushToken(RemovePushTokenRequest request, CancellationToken ct)
     {
         await notifications.RemovePushTokenAsync(UserId(), request, ct);

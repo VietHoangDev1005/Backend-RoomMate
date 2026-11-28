@@ -37,7 +37,7 @@ public sealed class LandlordListingsController(IListingService listings) : Contr
 
     /// <summary>Xóa mềm dãy trọ cùng mọi phòng; bị chặn khi có lượt thuê đang hoạt động.</summary>
     [HttpDelete("properties/{id:guid}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteProperty(Guid id, CancellationToken ct)
     {
         await listings.DeletePropertyAsync(UserId(), id, ct);
@@ -80,7 +80,7 @@ public sealed class LandlordListingsController(IListingService listings) : Contr
         Ok(await listings.ConfirmRoomAvailableAsync(UserId(), id, ct));
 
     [HttpDelete("rooms/{id:guid}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteRoom(Guid id, CancellationToken ct)
     {
         await listings.DeleteRoomAsync(UserId(), id, ct);

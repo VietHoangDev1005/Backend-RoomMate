@@ -12,6 +12,9 @@ using RoomMate.Domain.Settings;
 using RoomMate.Infrastructure;
 using RoomMate.Infrastructure.DBContext;
 using RoomMate.Presentation.BackgroundServices;
+using Microsoft.AspNetCore.Mvc;
+using RoomMate.Domain.DTO;
+using RoomMate.Presentation.Filters;
 using RoomMate.Presentation.Middlewares;
 using RoomMate.Presentation.Realtime;
 
@@ -93,12 +96,13 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             {
                 context.HandleResponse();
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                await context.Response.WriteAsJsonAsync(new { code = "UNAUTHORIZED", message = "Please sign in to continue." });
+                await context.Response.WriteAsJsonAsync(APIResponse.Fail("Please sign in to continue.", 401, new ApiError("UNAUTHORIZED")));
             },
             OnForbidden = context =>
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return context.Response.WriteAsJsonAsync(new { code = "FORBIDDEN", message = "You do not have permission to perform this action." });
+                return context.Response.WriteAsJsonAsync(
+                    APIResponse.Fail("You do not have permission to perform this action.", 403, new ApiError("FORBIDDEN")));
             },
         };
     });
@@ -123,7 +127,18 @@ builder.Services.AddSingleton<NotificationJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NotificationJob>());
 
 // ---------- API ----------
-builder.Services.AddControllers();
+// Mọi response của controller theo quy ước APIResponse { statusCode, message, content, error }.
+builder.Services.AddControllers(options => options.Filters.Add<ApiResponseFilter>())
+    .ConfigureApiBehaviorOptions(options =>
+        // Body sai định dạng JSON hoặc sai kiểu dữ liệu: cùng dạng lỗi VALIDATION_FAILED như lỗi kiểm tra ở service.
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var errors = context.ModelState.Where(e => e.Value?.Errors.Count > 0)
+                .ToDictionary(e => string.IsNullOrEmpty(e.Key) ? "body" : char.ToLowerInvariant(e.Key[0]) + e.Key[1..],
+                    e => e.Value!.Errors.Select(x => string.IsNullOrEmpty(x.ErrorMessage) ? "The value is invalid." : x.ErrorMessage).ToArray());
+            return new BadRequestObjectResult(
+                APIResponse.Fail("One or more fields are invalid.", 400, new ApiError("VALIDATION_FAILED", errors)));
+        });
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
