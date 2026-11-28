@@ -14,6 +14,9 @@ public interface ICatalogService
     Task<WardDetailResponse?> GetWardAsync(int id, CancellationToken ct);
 
     Task<List<AmenityResponse>> GetAmenitiesAsync(CancellationToken ct);
+
+    /// <summary>Cơ sở trường chưa ẩn, tìm theo tên trường/tên viết tắt/tên cơ sở (gõ không dấu vẫn ra).</summary>
+    Task<List<CampusResponse>> GetCampusesAsync(string? query, CancellationToken ct);
 }
 
 /// <summary>Đăng tin của chủ trọ (FR-LIST-01 đến FR-LIST-06). Bản ghi không thuộc chủ trọ trả 404 như không tồn tại.</summary>

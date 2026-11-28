@@ -87,4 +87,103 @@ public abstract class ApiTestBase
         Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("message").GetString()));
         return body;
     }
+
+    // ---------- Dãy trọ, phòng (dùng chung cho test đăng tin, duyệt tin, tìm kiếm) ----------
+
+    protected const string LandlordProperties = "/api/landlord/properties";
+
+    protected const string Description =
+        "Phòng rộng rãi, thoáng mát, có cửa sổ lớn, gần chợ và trường đại học, an ninh tốt, giờ giấc tự do.";
+
+    protected static object PropertyBody(int wardId, double latitude = 10.7726, long electricity = 3_500, string? curfew = "23:00") => new
+    {
+        name = "Nhà trọ Hoa Sen",
+        addressLine = "12 Lý Thường Kiệt",
+        wardId,
+        latitude,
+        longitude = 106.6576,
+        electricityPrice = electricity,
+        waterPrice = 100_000,
+        waterBillingType = "PerPerson",
+        internetFee = 100_000,
+        internetBillingType = "PerRoom",
+        trashFee = 20_000,
+        trashBillingType = "PerRoom",
+        parkingFee = 0,
+        parkingBillingType = "PerPerson",
+        curfewTime = curfew,
+        sharedWithLandlord = false,
+        allowPets = true,
+    };
+
+    protected static object RoomBody(string description = Description, int images = 3, long rent = 2_500_000, long deposit = 2_500_000,
+        string? status = null, int[]? amenityIds = null) => new
+    {
+        title = "Phòng trọ 20m² gần Bách khoa",
+        roomCode = "A101",
+        roomType = "BoardingRoom",
+        areaM2 = 20.5m,
+        floor = 1,
+        maxOccupants = 2,
+        genderRestriction = "Any",
+        monthlyRent = rent,
+        deposit,
+        description,
+        images = Enumerable.Range(0, images).Select(i => new { publicId = $"room/p{i}", url = $"https://res.cloudinary.com/demo/image/upload/p{i}.jpg" }),
+        amenityIds = amenityIds ?? [],
+        status,
+    };
+
+    protected async Task<string> Landlord() => AccessOf(await CreateVerifiedAccount(NewEmail(), NewPhone(), "Landlord"));
+
+    protected async Task<string> CreateProperty(string token, int wardId)
+    {
+        var res = await Post(LandlordProperties, PropertyBody(wardId), accessToken: token);
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        return (await Json(res)).GetProperty("id").GetString()!;
+    }
+
+    protected async Task<string> CreateRoom(string token, string propertyId)
+    {
+        var res = await Post($"{LandlordProperties}/{propertyId}/rooms", RoomBody(), accessToken: token);
+        Assert.True(res.StatusCode == HttpStatusCode.Created, await res.Content.ReadAsStringAsync());
+        return (await Json(res)).GetProperty("id").GetString()!;
+    }
+
+    protected Task Approve(string roomId) =>
+        Api.ExecuteAsync("update rooms set approval_status = 'Approved', reviewed_at = now() where id = @id", ("id", Guid.Parse(roomId)));
+
+    protected Task<string?> ApprovalOf(string roomId) =>
+        Api.ScalarAsync<string>("select approval_status from rooms where id = @id", ("id", Guid.Parse(roomId)));
+
+    protected Task<string?> StatusOf(Guid roomId) => Api.ScalarAsync<string>("select status from rooms where id = @id", ("id", roomId));
+
+    protected Task CreateActiveTenancy(string roomId) => Api.ExecuteAsync("""
+        insert into tenancies (room_id, landlord_id, created_by_id, display_name, start_date, monthly_rent, billing_day)
+        select r.id, p.landlord_id, p.landlord_id, 'Phòng A101', current_date, 2500000, 5
+        from rooms r join properties p on p.id = r.property_id where r.id = @id
+        """, ("id", Guid.Parse(roomId)));
+
+    /// <summary>Mỗi test một tỉnh và một xã/phường riêng (bảng wards của database test trống).</summary>
+    protected async Task<(int WardId, string Province)> CreateWard()
+    {
+        var wardId = Random.Shared.Next(100_000, 900_000);
+        var province = "P" + wardId;
+        await Api.ExecuteAsync("""
+            insert into wards (id, code, name, kind, province_code, province_name, province_kind)
+            values (@w, @c, 'Phường Thử', 'Ward', @p, 'Tỉnh Thử ' || @p, 'Province')
+            """, ("w", wardId), ("c", "L" + wardId), ("p", province));
+        return (wardId, province);
+    }
+
+    /// <summary>Tài khoản Admin: đăng ký như người thuê rồi đổi vai trò, đăng nhập lại để token mang vai trò Admin.</summary>
+    protected async Task<string> CreateAdmin()
+    {
+        var email = NewEmail();
+        await CreateVerifiedAccount(email);
+        await Api.ExecuteAsync("update users set role = 'Admin' where email = @e", ("e", email));
+        var login = await Post("/api/auth/login", new { account = email, password = GoodPassword });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        return AccessOf(await Json(login));
+    }
 }

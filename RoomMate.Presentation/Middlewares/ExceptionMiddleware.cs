@@ -31,7 +31,7 @@ public sealed class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionM
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            await WriteAsync(context, 409, "DUPLICATE_RECORD", "This email or phone number is already in use.");
+            await WriteAsync(context, 409, "DUPLICATE_RECORD", "This record already exists (for example the email, phone number or code is already in use).");
         }
         catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
         {

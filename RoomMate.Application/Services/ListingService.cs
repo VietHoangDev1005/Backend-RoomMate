@@ -11,8 +11,11 @@ using RoomMate.Domain.Exceptions;
 
 namespace RoomMate.Application.Services;
 
-public sealed class CatalogService(ICatalogRepository catalog) : ICatalogService
+public sealed class CatalogService(ICatalogRepository catalog, ICampusRepository campuses) : ICatalogService
 {
+    public async Task<List<CampusResponse>> GetCampusesAsync(string? query, CancellationToken ct) =>
+        (await campuses.SearchAsync(query, includeHidden: false, ct)).Select(AdminCatalogService.ToResponse).ToList();
+
     public Task<List<ProvinceResponse>> GetProvincesAsync(CancellationToken ct) => catalog.GetProvincesAsync(ct);
 
     public Task<List<WardResponse>> GetWardsAsync(string provinceCode, CancellationToken ct) => catalog.GetWardsAsync(provinceCode, ct);
@@ -333,13 +336,13 @@ public sealed class ListingService(
     private static AppException Invalid(string field, string message) =>
         new(400, "VALIDATION_FAILED", "One or more fields are invalid.") { Errors = new Dictionary<string, string[]> { [field] = [message] } };
 
-    private static PropertyResponse ToResponse(Property p, int roomCount) => new(
+    internal static PropertyResponse ToResponse(Property p, int roomCount) => new(
         p.Id, p.Name, p.AddressLine, p.WardId, p.Ward.Name, p.Ward.ProvinceCode, p.Ward.ProvinceName, p.Ward.RetiredAt is not null,
         p.Location.Y, p.Location.X, p.ElectricityPrice, p.WaterPrice, p.WaterBillingType,
         p.InternetFee, p.InternetBillingType, p.TrashFee, p.TrashBillingType, p.ParkingFee, p.ParkingBillingType,
         p.CurfewTime?.ToString("HH:mm"), p.SharedWithLandlord, p.AllowPets, roomCount, p.CreatedAt, p.UpdatedAt);
 
-    private static RoomResponse ToResponse(Room r) => new(
+    internal static RoomResponse ToResponse(Room r) => new(
         r.Id, r.PropertyId, r.Property.Name, r.Title, r.RoomCode, r.RoomType, r.AreaM2, r.Floor, r.MaxOccupants, r.GenderRestriction,
         r.MonthlyRent, r.Deposit, r.Description,
         (JsonSerializer.Deserialize<List<ValidRoomImage>>(r.Images, JsonOptions) ?? []).Select(i => new RoomImageResponse(i.PublicId, i.Url)).ToList(),

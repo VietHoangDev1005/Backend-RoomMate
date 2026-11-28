@@ -27,6 +27,11 @@ public sealed class CatalogController(ICatalogService catalog) : ControllerBase
             ? Ok(ward)
             : NotFound(new { code = "WARD_NOT_FOUND", message = "Ward not found." });
 
+    /// <summary>Cơ sở trường chưa ẩn; q tìm theo tên trường, tên viết tắt hoặc tên cơ sở (gõ không dấu vẫn ra).</summary>
+    [HttpGet("campuses")]
+    [ProducesResponseType<List<CampusResponse>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCampuses([FromQuery] string? q, CancellationToken ct) => Ok(await catalog.GetCampusesAsync(q, ct));
+
     /// <summary>Tiện ích chưa bị ẩn, theo thứ tự hiển thị.</summary>
     [HttpGet("amenities")]
     [ProducesResponseType<List<AmenityResponse>>(StatusCodes.Status200OK)]

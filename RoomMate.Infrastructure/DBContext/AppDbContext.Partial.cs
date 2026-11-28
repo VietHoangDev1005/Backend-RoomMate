@@ -9,8 +9,17 @@ namespace RoomMate.Infrastructure.DBContext;
 /// </summary>
 public partial class AppDbContext
 {
+    /// <summary>Hàm f_unaccent của schema (bỏ dấu tiếng Việt); chỉ dùng trong truy vấn LINQ.</summary>
+    public static string Unaccent(string input) => throw new NotSupportedException("Only for LINQ to SQL.");
+
+    /// <summary>Mẫu ILIKE "chứa chuỗi" đã escape ký tự đại diện (%, _, \) mà người dùng gõ.</summary>
+    public static string ContainsPattern(string query) =>
+        "%" + query.Trim().ToLowerInvariant().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasDbFunction(typeof(AppDbContext).GetMethod(nameof(Unaccent))!).HasName("f_unaccent").HasSchema("public");
+
         // Xóa mềm: bản ghi có deleted_at bị lọc khỏi mọi truy vấn.
         // Chỗ cần thấy cả bản ghi đã xóa thì gọi IgnoreQueryFilters(), ví dụ danh sách tin đã lưu (nhãn "Không còn hiển thị"),
         // lịch sử đơn đẩy tin và lịch hẹn của phòng đã xóa.
