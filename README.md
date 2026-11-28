@@ -190,6 +190,14 @@ Timeout 10 giây (BR-73) và hạn mức lượt mỗi ngày (BR-70) nằm ở m
 `ProviderDailyRequestLimit` (mặc định 1000) cần so lại với hạn mức thật của gói miễn phí trên AI Studio. Thiếu key thì API vẫn
 chạy và in cảnh báo. Hiện mới có cấu hình (`GeminiSettings`); các tính năng AI chưa làm.
 
+## Firebase Cloud Messaging (thông báo đẩy, FR-NOTI-02)
+
+Dùng gói **Spark** (miễn phí, không cần thẻ). Khóa service account lấy ở Firebase Console → Settings → Service accounts →
+Generate new private key. Máy dev: đặt `Firebase:CredentialPath` trong `appsettings.Development.json` trỏ tới file `.json`
+nằm **ngoài repo**. Khi deploy: đặt cả nội dung file vào biến môi trường `Firebase__CredentialJson`. Không commit file khóa
+(`.gitignore` đã chặn `*firebase-adminsdk*.json`). Thiếu cấu hình thì API vẫn chạy, chỉ không đẩy được thông báo.
+Hiện mới khởi tạo Firebase Admin SDK lúc khởi động; gửi thông báo sẽ làm cùng FR-NOTI.
+
 ## Cloudinary (ảnh, NFR-09)
 
 Điền vào `appsettings.Development.json` (không commit) hoặc biến môi trường `Cloudinary__CloudName`, `Cloudinary__ApiKey`,
