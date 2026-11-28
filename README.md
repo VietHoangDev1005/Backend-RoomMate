@@ -227,7 +227,8 @@ không cần sửa code hay API.
 ## Gemini (FR-AI)
 
 Điền `Gemini:ApiKey` trong `appsettings.Development.json` (không commit) hoặc biến môi trường `Gemini__ApiKey`; lấy key ở
-Google AI Studio → Get API key. Model mặc định `gemini-3.5-flash`, dự phòng `gemini-flash-lite-latest` khi model chính quá tải.
+Google AI Studio → Get API key. Model mặc định `gemini-3.5-flash-lite` (khoảng 1 giây), dự phòng `gemini-3.1-flash-lite` khi model chính quá tải hoặc hết
+hạn mức; `gemini-3.5-flash` từng mất 23-36 giây lúc cao điểm nên không dùng làm mặc định.
 Timeout 10 giây (BR-73) và hạn mức lượt mỗi ngày (BR-70) nằm ở mục `Gemini` trong `appsettings.json`.
 `ProviderDailyRequestLimit` (mặc định 1000) cần so lại với hạn mức thật của gói miễn phí trên AI Studio. Thiếu key thì API vẫn
 chạy và in cảnh báo. Hiện mới có cấu hình (`GeminiSettings`); các tính năng AI chưa làm.
