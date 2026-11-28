@@ -6,7 +6,7 @@ Database theo **Database-First**: viết SQL trước, entity C# sinh từ datab
 ```
 RoomMate.slnx
 database/
-├── schema.sql                nguồn chuẩn của database: 31 bảng, CHECK, index, trigger, dữ liệu khởi tạo
+├── schema.sql                nguồn chuẩn của database: 30 bảng, CHECK, index, trigger, dữ liệu khởi tạo
 ├── verify.sql                kiểm tra nhanh schema (dữ liệu thử bị rollback)
 └── changes/                  script thay đổi database sau này (NNN_mo_ta.sql)
 RoomMate.Domain/
@@ -30,6 +30,7 @@ RoomMate.Infrastructure/
 ├── Repositories/             cài đặt repository
 ├── Services/                 service kỹ thuật dùng DB/JWT (TokenService...)
 └── ExternalServices/         dịch vụ bên ngoài: SMTP, Gemini, OpenRouteService, Cloudinary, FCM, SePay
+RoomMate.Tests/               test tích hợp: gọi API thật trên database roommate_test ở máy
 RoomMate.Presentation/
 ├── Controllers/              API controller
 ├── Hubs/                     SignalR hub (chat)
@@ -57,12 +58,16 @@ Copy `RoomMate.Presentation/appsettings.Development.example.json` thành `appset
 PostgreSQL và tài khoản Admin. File này nằm trong `.gitignore`. Khi deploy dùng biến môi trường
 `ConnectionStrings__DefaultConnection`, `Admin__Email`, `Admin__Password`.
 
-## 31 bảng theo nhóm
+## 30 bảng theo nhóm
+
+OTP không có bảng: mã, số lần nhập sai, số lần gửi theo email và IP, mốc khóa email lưu trên Redis
+(`RoomMate.Infrastructure/Repositories/RedisOtpStore.cs`).
+
 
 | Nhóm | Bảng |
 |---|---|
 | Địa giới và trường | `wards` (kèm tỉnh/thành), `campuses` (kèm thông tin trường), `amenities` |
-| Tài khoản | `users` (kèm tài khoản nhận tiền), `otp_codes`, `refresh_tokens` (kèm token FCM) |
+| Tài khoản | `users` (kèm tài khoản nhận tiền), `refresh_tokens` (kèm token FCM) |
 | Dãy trọ và phòng | `properties`, `rooms` (ảnh, tiện ích, bản đã duyệt, thời gian đẩy), `property_campus_travel`, `room_events` |
 | Đẩy tin | `boost_orders`, `payment_webhook_logs` (gói và giá trong appsettings) |
 | Tương tác | `favorites`, `appointments`, `conversations` (kèm lời mời ở ghép), `messages`, `user_blocks`, `reviews`, `reports`, `notifications` |

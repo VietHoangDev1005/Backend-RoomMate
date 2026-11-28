@@ -42,8 +42,6 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
-    public virtual DbSet<OtpCode> OtpCodes { get; set; }
-
     public virtual DbSet<PaymentWebhookLog> PaymentWebhookLogs { get; set; }
 
     public virtual DbSet<Property> Properties { get; set; }
@@ -694,7 +692,7 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("meter_readings", tb => tb.HasComment("Chỉ số đồng hồ theo kỳ - BR-54. Chỉ số người thuê gửi (PendingConfirmation) chỉ dùng sau khi chủ trọ xác nhận."));
 
-            entity.HasIndex(e => e.TenancyId, "ux_meter_readings_initial")
+            entity.HasIndex(e => new { e.TenancyId, e.IsInitial }, "ux_meter_readings_initial")
                 .IsUnique()
                 .HasFilter("is_initial");
 
@@ -742,8 +740,8 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("meter_readings_submitted_by_id_fkey");
 
-            entity.HasOne(d => d.Tenancy).WithOne(p => p.MeterReading)
-                .HasForeignKey<MeterReading>(d => d.TenancyId)
+            entity.HasOne(d => d.Tenancy).WithMany(p => p.MeterReadings)
+                .HasForeignKey(d => d.TenancyId)
                 .HasConstraintName("meter_readings_tenancy_id_fkey");
         });
 
@@ -781,52 +779,6 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.User).WithMany(p => p.Notifications)
                 .HasForeignKey(d => d.UserId)
                 .HasConstraintName("notifications_user_id_fkey");
-        });
-
-        modelBuilder.Entity<OtpCode>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("otp_codes_pkey");
-
-            entity.ToTable("otp_codes", tb => tb.HasComment("Mỗi dòng là một lần gửi OTP qua email. Mã 6 số, lưu dạng băm, hiệu lực 1 phút; chỉ mã mới nhất có hiệu lực. Gửi lại cách nhau tối thiểu 60 giây."));
-
-            entity.HasIndex(e => new { e.Email, e.Purpose, e.CreatedAt }, "ix_otp_codes_email");
-
-            entity.HasIndex(e => new { e.RequestIp, e.CreatedAt }, "ix_otp_codes_request_ip");
-
-            entity.Property(e => e.Id)
-                .HasDefaultValueSql("uuidv7()")
-                .HasColumnName("id");
-            entity.Property(e => e.CodeHash)
-                .HasMaxLength(256)
-                .HasColumnName("code_hash");
-            entity.Property(e => e.ConsumedAt).HasColumnName("consumed_at");
-            entity.Property(e => e.CreatedAt)
-                .HasDefaultValueSql("now()")
-                .HasColumnName("created_at");
-            entity.Property(e => e.Email)
-                .HasColumnType("citext")
-                .HasColumnName("email");
-            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
-            entity.Property(e => e.FailedAttempts)
-                .HasComment("Nhập sai mã này 5 lần thì mã hết hiệu lực, phải gửi lại.")
-                .HasColumnName("failed_attempts");
-            entity.Property(e => e.LockedAt)
-                .HasComment("Gửi 5 lần mà chưa xác minh: email bị khóa gửi OTP 24 giờ tính từ mốc này (đăng ký: bản ghi chưa xác minh bị xóa). Job dọn OTP xóa dòng có coalesce(locked_at, created_at) quá 24 giờ.")
-                .HasColumnName("locked_at");
-            entity.Property(e => e.Purpose)
-                .HasMaxLength(16)
-                .HasColumnName("purpose");
-            entity.Property(e => e.RequestIp)
-                .HasMaxLength(45)
-                .HasColumnName("request_ip");
-            entity.Property(e => e.UserId)
-                .HasComment("SET NULL khi tài khoản bị xóa: dòng OTP phải còn để đếm số lần gửi và giữ mốc khóa 24 giờ.")
-                .HasColumnName("user_id");
-
-            entity.HasOne(d => d.User).WithMany(p => p.OtpCodes)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("otp_codes_user_id_fkey");
         });
 
         modelBuilder.Entity<PaymentWebhookLog>(entity =>
@@ -1350,7 +1302,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.TenancyId, e.ExpenseDate }, "ix_shared_expenses_tenancy");
 
-            entity.HasIndex(e => e.InvoiceId, "ux_shared_expenses_one_per_invoice")
+            entity.HasIndex(e => new { e.InvoiceId, e.Kind }, "ux_shared_expenses_one_per_invoice")
                 .IsUnique()
                 .HasFilter("((invoice_id IS NOT NULL) AND (deleted_at IS NULL))");
 
@@ -1399,8 +1351,8 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("shared_expenses_created_by_id_fkey");
 
-            entity.HasOne(d => d.Invoice).WithOne(p => p.SharedExpense)
-                .HasForeignKey<SharedExpense>(d => d.InvoiceId)
+            entity.HasOne(d => d.Invoice).WithMany(p => p.SharedExpenses)
+                .HasForeignKey(d => d.InvoiceId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("shared_expenses_invoice_id_fkey");
 
@@ -1427,7 +1379,7 @@ public partial class AppDbContext : DbContext
                 .IsUnique()
                 .HasFilter("(invite_code IS NOT NULL)");
 
-            entity.HasIndex(e => e.RoomId, "ux_tenancies_one_active_per_room")
+            entity.HasIndex(e => new { e.RoomId, e.Status }, "ux_tenancies_one_active_per_room")
                 .IsUnique()
                 .HasFilter("(((status)::text = 'Active'::text) AND (room_id IS NOT NULL))");
 
@@ -1478,8 +1430,8 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancies_landlord_id_fkey");
 
-            entity.HasOne(d => d.Room).WithOne(p => p.Tenancy)
-                .HasForeignKey<Tenancy>(d => d.RoomId)
+            entity.HasOne(d => d.Room).WithMany(p => p.Tenancies)
+                .HasForeignKey(d => d.RoomId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancies_room_id_fkey");
         });
@@ -1494,11 +1446,11 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.TenancyId, "ix_tenancy_members_tenancy_id");
 
-            entity.HasIndex(e => e.UserId, "ux_tenancy_members_one_active_tenancy")
+            entity.HasIndex(e => new { e.UserId, e.Status }, "ux_tenancy_members_one_active_tenancy")
                 .IsUnique()
                 .HasFilter("((user_id IS NOT NULL) AND ((status)::text = 'Active'::text))");
 
-            entity.HasIndex(e => e.TenancyId, "ux_tenancy_members_one_representative")
+            entity.HasIndex(e => new { e.TenancyId, e.IsRepresentative }, "ux_tenancy_members_one_representative")
                 .IsUnique()
                 .HasFilter("(is_representative AND ((status)::text = 'Active'::text))");
 
@@ -1537,12 +1489,12 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancy_members_invited_by_id_fkey");
 
-            entity.HasOne(d => d.Tenancy).WithOne(p => p.TenancyMember)
-                .HasForeignKey<TenancyMember>(d => d.TenancyId)
+            entity.HasOne(d => d.Tenancy).WithMany(p => p.TenancyMembers)
+                .HasForeignKey(d => d.TenancyId)
                 .HasConstraintName("tenancy_members_tenancy_id_fkey");
 
-            entity.HasOne(d => d.User).WithOne(p => p.TenancyMemberUser)
-                .HasForeignKey<TenancyMember>(d => d.UserId)
+            entity.HasOne(d => d.User).WithMany(p => p.TenancyMemberUsers)
+                .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancy_members_user_id_fkey");
         });

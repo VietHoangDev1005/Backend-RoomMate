@@ -10,7 +10,9 @@
 --     và trong RoomMate.Domain/Enums (phải sửa cả hai nơi khi thêm giá trị).
 --   - Xóa mềm (deleted_at): users, properties, rooms, shared_expenses.
 --   - updated_at do trigger set_updated_at tự gán.
--- 31 bảng, 8 nhóm.
+-- Unique index có điều kiện luôn gồm từ 2 cột trở lên (cột thứ hai đã cố định trong điều kiện lọc), để EF scaffold
+-- không hiểu nhầm khóa ngoại thành quan hệ 1-1 (xem database/changes/002_composite_unique_indexes.sql).
+-- 30 bảng, 8 nhóm. OTP không lưu trong database mà trên Redis (BR-03, BR-04).
 -- =====================================================================
 
 CREATE EXTENSION IF NOT EXISTS postgis;
@@ -106,7 +108,7 @@ CREATE TABLE amenities (
 COMMENT ON TABLE amenities IS 'Danh mục tiện ích, tên hai ngôn ngữ (NFR-16). Chỉ ẩn, không xóa (BR-83) vì rooms.amenity_ids trỏ tới.';
 
 -- =====================================================================
--- 2. Tài khoản (3 bảng)
+-- 2. Tài khoản (2 bảng). OTP, số lần gửi và mốc khóa email lưu trên Redis, không có bảng.
 -- =====================================================================
 
 CREATE TABLE users (
@@ -154,26 +156,6 @@ COMMENT ON COLUMN users.failed_login_count IS 'Đăng nhập sai liên tiếp; �
 CREATE UNIQUE INDEX ux_users_email ON users (email) WHERE deleted_at IS NULL;
 CREATE UNIQUE INDEX ux_users_phone ON users (phone) WHERE phone IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX ix_users_unverified_created_at ON users (created_at) WHERE is_verified = false;
-
-CREATE TABLE otp_codes (
-    id              uuid PRIMARY KEY DEFAULT uuidv7(),
-    email           citext       NOT NULL,
-    user_id         uuid REFERENCES users (id) ON DELETE SET NULL,
-    purpose         varchar(16)  NOT NULL CHECK (purpose IN ('Register', 'ResetPassword', 'ChangeEmail')),
-    code_hash       varchar(256) NOT NULL,
-    expires_at      timestamptz  NOT NULL,
-    failed_attempts integer      NOT NULL DEFAULT 0 CHECK (failed_attempts BETWEEN 0 AND 5),
-    consumed_at     timestamptz,
-    locked_at       timestamptz,
-    request_ip      varchar(45),
-    created_at      timestamptz  NOT NULL DEFAULT now()
-);
-COMMENT ON TABLE otp_codes IS 'Mỗi dòng là một lần gửi OTP qua email. Mã 6 số, lưu dạng băm, hiệu lực 1 phút; chỉ mã mới nhất có hiệu lực. Gửi lại cách nhau tối thiểu 60 giây.';
-COMMENT ON COLUMN otp_codes.user_id IS 'SET NULL khi tài khoản bị xóa: dòng OTP phải còn để đếm số lần gửi và giữ mốc khóa 24 giờ.';
-COMMENT ON COLUMN otp_codes.failed_attempts IS 'Nhập sai mã này 5 lần thì mã hết hiệu lực, phải gửi lại.';
-COMMENT ON COLUMN otp_codes.locked_at IS 'Gửi 5 lần mà chưa xác minh: email bị khóa gửi OTP 24 giờ tính từ mốc này (đăng ký: bản ghi chưa xác minh bị xóa). Job dọn OTP xóa dòng có coalesce(locked_at, created_at) quá 24 giờ.';
-CREATE INDEX ix_otp_codes_email ON otp_codes (email, purpose, created_at);
-CREATE INDEX ix_otp_codes_request_ip ON otp_codes (request_ip, created_at);
 
 CREATE TABLE refresh_tokens (
     id                   uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -551,7 +533,7 @@ CREATE TABLE tenancies (
 COMMENT ON TABLE tenancies IS 'Lượt thuê. room_id null = phòng tự quản (BR-59). Tiền thuê, tiền cọc chép từ phòng lúc tạo (BR-52). Chuyển sang Ended thì trigger tự cho mọi thành viên rời phòng.';
 COMMENT ON COLUMN tenancies.invite_code IS 'Mã mời 6 ký tự, hiệu lực 48 giờ - BR-51.';
 -- BR-50: một phòng tối đa một lượt thuê đang hoạt động.
-CREATE UNIQUE INDEX ux_tenancies_one_active_per_room ON tenancies (room_id) WHERE status = 'Active' AND room_id IS NOT NULL;
+CREATE UNIQUE INDEX ux_tenancies_one_active_per_room ON tenancies (room_id, status) WHERE status = 'Active' AND room_id IS NOT NULL;
 CREATE UNIQUE INDEX ux_tenancies_invite_code ON tenancies (invite_code) WHERE invite_code IS NOT NULL;
 CREATE INDEX ix_tenancies_landlord ON tenancies (landlord_id, status);
 
@@ -582,8 +564,8 @@ CREATE TABLE tenancy_members (
 );
 COMMENT ON TABLE tenancy_members IS 'Thành viên phòng - BR-51. Invited: lời mời bằng email/số điện thoại đang chờ. Active với user_id null: thành viên tạm chưa có tài khoản; gộp tài khoản bằng cách gán user_id (đặt invite_email/invite_phone trên chính dòng đó để mời người ấy).';
 -- BR-51: đúng một người đại diện; một người chỉ đang ở tối đa một lượt thuê.
-CREATE UNIQUE INDEX ux_tenancy_members_one_representative ON tenancy_members (tenancy_id) WHERE is_representative AND status = 'Active';
-CREATE UNIQUE INDEX ux_tenancy_members_one_active_tenancy ON tenancy_members (user_id) WHERE user_id IS NOT NULL AND status = 'Active';
+CREATE UNIQUE INDEX ux_tenancy_members_one_representative ON tenancy_members (tenancy_id, is_representative) WHERE is_representative AND status = 'Active';
+CREATE UNIQUE INDEX ux_tenancy_members_one_active_tenancy ON tenancy_members (user_id, status) WHERE user_id IS NOT NULL AND status = 'Active';
 CREATE INDEX ix_tenancy_members_tenancy_id ON tenancy_members (tenancy_id);
 CREATE INDEX ix_tenancy_members_invite_email ON tenancy_members (invite_email) WHERE invite_email IS NOT NULL;
 
@@ -637,7 +619,7 @@ COMMENT ON TABLE meter_readings IS 'Chỉ số đồng hồ theo kỳ - BR-54. C
 COMMENT ON COLUMN meter_readings.period IS 'Ngày đầu tháng của kỳ (YYYY-MM-01). Với chỉ số đầu (is_initial) là tháng bắt đầu thuê.';
 COMMENT ON COLUMN meter_readings.electricity_old_final IS 'Có giá trị khi thay đồng hồ điện trong kỳ. Tiêu thụ = (electricity_old_final - chỉ số kỳ trước) + (electricity_reading - electricity_new_start). Không thay thì = electricity_reading - chỉ số kỳ trước. Nước tính tương tự.';
 CREATE UNIQUE INDEX ux_meter_readings_period ON meter_readings (tenancy_id, period) WHERE NOT is_initial;
-CREATE UNIQUE INDEX ux_meter_readings_initial ON meter_readings (tenancy_id) WHERE is_initial;
+CREATE UNIQUE INDEX ux_meter_readings_initial ON meter_readings (tenancy_id, is_initial) WHERE is_initial;
 
 CREATE TABLE invoices (
     id             uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -765,7 +747,7 @@ CREATE TABLE shared_expenses (
 );
 COMMENT ON TABLE shared_expenses IS 'Expense: chi tiêu chung hoặc chia hóa đơn tiền phòng (BR-60 đến BR-63). Settlement: một thành viên trả nợ cho thành viên khác (BR-65), có đúng một dòng expense_shares là người nhận. Số dư (BR-64) = tổng amount mình là người trả - tổng phần mình chịu, chỉ tính dòng Confirmed chưa xóa. Lịch sử sửa/xóa ghi vào audit_logs (BR-66).';
 -- BR-63: mỗi hóa đơn chỉ được chia một lần.
-CREATE UNIQUE INDEX ux_shared_expenses_one_per_invoice ON shared_expenses (invoice_id) WHERE invoice_id IS NOT NULL AND deleted_at IS NULL;
+CREATE UNIQUE INDEX ux_shared_expenses_one_per_invoice ON shared_expenses (invoice_id, kind) WHERE invoice_id IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX ix_shared_expenses_tenancy ON shared_expenses (tenancy_id, expense_date);
 CREATE INDEX ix_shared_expenses_pending ON shared_expenses (tenancy_id) WHERE status = 'Pending';
 

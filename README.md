@@ -4,7 +4,8 @@ Backend cho ứng dụng tìm phòng trọ cho sinh viên. Tài liệu yêu cầ
 Cấu trúc thư mục và quy ước: xem [STRUCTURE.md](STRUCTURE.md).
 
 Công nghệ: .NET 10, EF Core 10 theo **Database-First**, PostgreSQL 18 + PostGIS (Npgsql).
-Nguồn chuẩn của database là [database/schema.sql](database/schema.sql) (31 bảng); entity C# được sinh từ database.
+Nguồn chuẩn của database là [database/schema.sql](database/schema.sql) (30 bảng); entity C# được sinh từ database.
+OTP (mã, số lần nhập sai, số lần gửi, mốc khóa) lưu trên **Redis** (Upstash), không có bảng trong database.
 
 ## Chạy trên máy
 
@@ -43,6 +44,46 @@ dotnet ef dbcontext scaffold "Name=ConnectionStrings:DefaultConnection" Npgsql.E
 ```powershell
 dotnet run --project RoomMate.Presentation
 ```
+
+## Tài khoản và xác thực (FR-AUTH-01 đến FR-AUTH-09)
+
+| Endpoint | Việc |
+|---|---|
+| `POST /api/auth/register` | `{ role: "Tenant"/"Landlord", email, password, fullName, phone?, language?: "En"/"Vi", acceptTerms: true }` → lưu tài khoản chưa xác minh, gửi mã 6 số. Trả 201 kèm `expiresAt`, `resendAvailableAt`, `sendsRemaining` |
+| `POST /api/auth/register/resend-otp` | `{ email }` → gửi mã mới |
+| `POST /api/auth/register/verify-otp` | `{ email, code }` → kích hoạt tài khoản và trả access token (15 phút) + refresh token |
+| `POST /api/auth/login` | `{ account, password }` (account là email hoặc số điện thoại) → token. Sai 5 lần liên tiếp khóa 15 phút; sai tài khoản hay mật khẩu đều báo chung `INVALID_CREDENTIALS` |
+| `POST /api/auth/refresh` | `{ refreshToken }` → cặp token mới, token cũ bị thu hồi; dùng lại token cũ thì mọi phiên bị thu hồi |
+| `POST /api/auth/logout` | `{ refreshToken }` → 204, đăng xuất thiết bị hiện tại |
+| `POST /api/auth/logout-all` | Header `Authorization: Bearer <accessToken>` → 204, đăng xuất mọi thiết bị |
+| `POST /api/auth/password/forgot` | `{ account }` → gửi mã đặt lại mật khẩu về email của tài khoản (trả email đã che) |
+| `POST /api/auth/password/reset` | `{ account, code, newPassword }` → đặt mật khẩu mới, thu hồi mọi phiên, bỏ khóa đăng nhập |
+| `POST /api/auth/password/change` | Bearer + `{ currentPassword, newPassword }` → token mới cho thiết bị này, các thiết bị khác bị đăng xuất |
+| `GET /api/users/me` | Bearer → hồ sơ (FR-AUTH-06) |
+| `PUT /api/users/me` | Bearer + `{ fullName, phone?, avatarUrl?, gender?, dateOfBirth?, language, campusId? }` → sửa hồ sơ; chỉ Người thuê chọn cơ sở trường; Chủ trọ bắt buộc có số điện thoại |
+| `DELETE /api/users/me` | Bearer + `{ password }` → xóa mềm (BR-08); bị chặn khi đang ở lượt thuê hoạt động hoặc còn số dư chia tiền |
+| `GET/PUT/DELETE /api/users/me/payout-account` | Bearer → tài khoản nhận tiền VietQR (FR-AUTH-07); tên chủ tài khoản tự chuyển thành chữ in hoa không dấu |
+| `POST /api/users/me/email/change` | Bearer + `{ newEmail, currentPassword }` → gửi mã xác nhận về email mới (FR-AUTH-08) |
+| `POST /api/users/me/email/verify` | Bearer + `{ newEmail, code }` → đổi email |
+
+**Job nền (BackgroundService, không dùng Hangfire):** `UnverifiedAccountCleanupJob` chạy khi API khởi động và mỗi giờ,
+xóa hẳn tài khoản chưa xác minh đã tạo quá 12 giờ (BR-09, `Otp:UnverifiedAccountLifetimeHours`).
+
+Lỗi luôn có dạng `{ code, message, errors?, retryAfterSeconds? }`, thông báo tiếng Anh; 429 kèm header `Retry-After`.
+Quy tắc: mã hết hạn sau 60 giây (nhập đúng cũng không được); chỉ mã mới nhất dùng được; mỗi mã sai 5 lần thì hết hiệu lực;
+gửi lại cách nhau 60 giây; mỗi email và mỗi IP gửi tối đa 5 lần trong 24 giờ; lần gửi thứ 6 (hoặc mã thứ 5 bị nhập sai 5 lần)
+khóa email 24 giờ và xóa bản ghi đăng ký chưa xác minh. Các con số nằm ở mục `Otp` trong `appsettings.json`.
+
+Cấu hình bắt buộc (trong `appsettings.Development.json` hoặc biến môi trường): `ConnectionStrings:Redis` (chuỗi kết nối
+StackExchange.Redis của Upstash, giữ `abortConnect=False`), `Jwt:Key` (≥ 32 ký tự),
+`SmtpSettings` (`Server`, `Port`, `SenderName`, `SenderEmail`, `Username`, `Password`, `EnableSsl`). Với Gmail, `Password` là
+**App password 16 ký tự** (Google Account → Security → 2-Step Verification → App passwords). Ở máy dev, để trống
+`SmtpSettings:Password` thì email (kèm mã) được ghi ra log thay vì gửi.
+
+**Test:** `dotnet test` chạy API thật trên database riêng `roommate_test` ở PostgreSQL trên máy (tạo lại từ `database/schema.sql`
+mỗi lần chạy, lấy chuỗi kết nối từ `ConnectionStrings:LocalConnection` hoặc biến môi trường `ROOMMATE_TEST_DB`), với email và
+đồng hồ giả. OTP dùng Redis thật trong `ConnectionStrings:Redis` với tiền tố khóa riêng cho mỗi lần chạy, xóa sạch khi xong.
+Test không bao giờ chạy trên Supabase. Redis lỗi thì API trả 503 `SERVICE_UNAVAILABLE`.
 
 ## Database dùng chung cho team trên Supabase (gói Free)
 
