@@ -31,6 +31,7 @@ builder.Services.Configure<OtpSettings>(config.GetSection("Otp"));
 builder.Services.Configure<JwtSettings>(config.GetSection("Jwt"));
 builder.Services.Configure<SmtpSettings>(config.GetSection("SmtpSettings"));
 builder.Services.Configure<LoginSettings>(config.GetSection("Login"));
+builder.Services.Configure<CloudinarySettings>(config.GetSection("Cloudinary"));
 builder.Services.Configure<WardSyncSettings>(config.GetSection("WardSync"));
 
 // ---------- Thanh toán đẩy tin qua SePay (FR-BOOST, BR-90 đến BR-94) ----------

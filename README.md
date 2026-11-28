@@ -146,6 +146,13 @@ không cần sửa code hay API.
 (NQ 388/NQ-UBTVQH16), Đồng Nai 33 phường, 62 xã (NQ 237/NQ-UBTVQH16). provinces.open-api.vn lúc đó chưa có 22 phường mới này.
 
 
+## Cloudinary (ảnh, NFR-09)
+
+Điền vào `appsettings.Development.json` (không commit) hoặc biến môi trường `Cloudinary__CloudName`, `Cloudinary__ApiKey`,
+`Cloudinary__ApiSecret`. Lấy ở Cloudinary Console → Settings → API Keys. `ApiSecret` là bí mật: không commit, không gửi cho
+client. `Cloudinary:UploadFolder` (mặc định `roommate`) là thư mục gốc; `MaxImageBytes` = 5 MB mỗi ảnh (BR-12).
+Hiện mới có cấu hình (`CloudinarySettings`); API ký upload cho client chưa làm.
+
 ## Database dùng chung cho team trên Supabase (gói Free)
 
 Project Supabase `RoomMate` (ref `pijesgezfmfygpgqsvcm`, vùng Singapore, PostgreSQL 17) đã được áp `database/schema.sql`.
