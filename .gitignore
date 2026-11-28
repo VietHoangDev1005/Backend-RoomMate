@@ -493,3 +493,7 @@ appsettings.Development.json
 # Local tooling and private documents (not committed)
 Claude-Skills/
 RoomMate-SRS-Business-Rules.docx
+
+# Khóa service account Firebase/Google (không bao giờ commit)
+*firebase-adminsdk*.json
+*service-account*.json

@@ -1,3 +1,5 @@
+using FirebaseAdmin;
+using Google.Apis.Auth.OAuth2;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RoomMate.Application.RepositoryInterfaces;
@@ -38,6 +40,30 @@ public static class DependencyInjection
         else if (isDevelopment) services.AddSingleton<IEmailSender, LogEmailSender>();
         else throw new InvalidOperationException("Thiếu cấu hình SmtpSettings (SmtpSettings__Server, SmtpSettings__Username, SmtpSettings__Password, SmtpSettings__SenderEmail).");
 
+        InitializeFirebase(config);
         return services;
+    }
+
+    /// <summary>
+    /// Khởi tạo Firebase Admin SDK một lần cho cả app (FCM, gói Spark miễn phí - FR-NOTI-02). Khóa service account là bí mật:
+    /// máy dev đặt Firebase:CredentialPath trỏ tới file .json nằm ngoài repo; khi deploy đặt nội dung file vào biến môi trường
+    /// Firebase__CredentialJson. Thiếu cấu hình thì bỏ qua (thông báo vẫn lưu và gửi realtime, chỉ không đẩy khi app đóng);
+    /// file khóa sai thì báo lỗi ngay lúc khởi động thay vì lúc gửi thông báo đầu tiên.
+    /// </summary>
+    private static void InitializeFirebase(IConfiguration config)
+    {
+        var json = config["Firebase:CredentialJson"];
+        var path = config["Firebase:CredentialPath"];
+        if (string.IsNullOrWhiteSpace(json) && string.IsNullOrWhiteSpace(path))
+        {
+            Console.WriteLine("[WARN] Firebase chưa được cấu hình: thông báo đẩy (FCM) sẽ không được gửi.");
+            return;
+        }
+
+        if (FirebaseApp.DefaultInstance is not null) return;
+        var credential = !string.IsNullOrWhiteSpace(json)
+            ? CredentialFactory.FromJson<ServiceAccountCredential>(json)
+            : CredentialFactory.FromFile<ServiceAccountCredential>(path!);
+        FirebaseApp.Create(new AppOptions { Credential = credential.ToGoogleCredential() });
     }
 }
