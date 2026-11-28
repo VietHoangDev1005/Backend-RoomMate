@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IRoomSearchRepository, RoomSearchRepository>();
         services.AddScoped<IAppointmentRepository, AppointmentRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IExternalLogRepository, ExternalLogRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -36,6 +37,10 @@ public static class DependencyInjection
         services.AddSingleton<IOtpStore, RedisOtpStore>();
 
         services.AddSingleton<IAdministrativeDivisionSource, VietnamDivisionSource>();
+        // Thông báo đẩy: hàng đợi trong bộ nhớ (PushDispatchJob đọc) và Firebase Cloud Messaging.
+        services.AddSingleton<InMemoryPushQueue>();
+        services.AddSingleton<IPushQueue>(sp => sp.GetRequiredService<InMemoryPushQueue>());
+        services.AddSingleton<IPushSender, FirebasePushSender>();
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
         services.AddSingleton<ITokenService, TokenService>();
 

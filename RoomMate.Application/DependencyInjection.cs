@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IRoomSearchService, RoomSearchService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<INotificationService, NotificationService>();
         return services;
     }
 }
