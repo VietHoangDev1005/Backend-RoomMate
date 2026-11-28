@@ -89,4 +89,14 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
         db.Reports.AnyAsync(r => r.ReporterId == reporterId && r.TargetType == targetType && r.TargetId == targetId && r.Status == ReportStatus.Open, ct);
 
     public void AddReport(Report report) => db.Reports.Add(report);
+
+    public Task<Room?> GetReportableRoomAsync(Guid roomId, CancellationToken ct) =>
+        db.Rooms.Include(r => r.Property).FirstOrDefaultAsync(r => r.Id == roomId, ct);
+
+    public Task<Review?> GetVisibleReviewAsync(Guid reviewId, CancellationToken ct) =>
+        db.Reviews.AsNoTracking().FirstOrDefaultAsync(r => r.Id == reviewId && !r.IsHidden, ct);
+
+    public Task<int> CountOpenReportersAsync(string targetType, string targetId, CancellationToken ct) =>
+        db.Reports.Where(r => r.TargetType == targetType && r.TargetId == targetId && r.Status == ReportStatus.Open)
+            .Select(r => r.ReporterId).Distinct().CountAsync(ct);
 }
