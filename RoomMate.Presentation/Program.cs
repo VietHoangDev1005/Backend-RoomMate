@@ -1,4 +1,9 @@
+using System.Security.Claims;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using RoomMate.Application;
 using RoomMate.Application.ServiceInterfaces;
 using RoomMate.Domain.Entities;
@@ -6,6 +11,7 @@ using RoomMate.Domain.Enums;
 using RoomMate.Domain.Settings;
 using RoomMate.Infrastructure;
 using RoomMate.Infrastructure.DBContext;
+using RoomMate.Presentation.BackgroundServices;
 using RoomMate.Presentation.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,11 +30,57 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.Configure<OtpSettings>(config.GetSection("Otp"));
 builder.Services.Configure<JwtSettings>(config.GetSection("Jwt"));
 builder.Services.Configure<SmtpSettings>(config.GetSection("SmtpSettings"));
+builder.Services.Configure<LoginSettings>(config.GetSection("Login"));
 if (Required("Jwt:Key").Length < 32) throw new InvalidOperationException("Jwt:Key phải dài tối thiểu 32 ký tự.");
 
 // ---------- Service, Repository (Application và Infrastructure) ----------
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(config, isDev);
+
+// ---------- Xác thực bằng access token JWT (BR-06) ----------
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtSettings>, TimeProvider>((options, jwtOptions, time) =>
+    {
+        var jwt = jwtOptions.Value;
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = jwt.Issuer,
+            ValidAudience = jwt.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            NameClaimType = "sub",
+            RoleClaimType = ClaimTypes.Role,
+            // Kiểm tra hạn token theo cùng đồng hồ với lúc cấp token (TimeProvider), lệch tối đa 30 giây.
+            LifetimeValidator = (notBefore, expires, _, _) =>
+            {
+                var now = time.GetUtcNow().UtcDateTime;
+                var skew = TimeSpan.FromSeconds(30);
+                return (notBefore is null || notBefore <= now + skew) && expires is not null && now - skew < expires;
+            },
+        };
+        // 401 / 403 trả JSON cùng dạng với các lỗi khác.
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await context.Response.WriteAsJsonAsync(new { code = "UNAUTHORIZED", message = "Please sign in to continue." });
+            },
+            OnForbidden = context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return context.Response.WriteAsJsonAsync(new { code = "FORBIDDEN", message = "You do not have permission to perform this action." });
+            },
+        };
+    });
+builder.Services.AddAuthorization();
+
+// ---------- Job nền (BackgroundService, không dùng Hangfire) ----------
+builder.Services.AddSingleton<UnverifiedAccountCleanupJob>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<UnverifiedAccountCleanupJob>());
 
 // ---------- API ----------
 builder.Services.AddControllers();
@@ -45,6 +97,8 @@ if (isDev)
 
 app.UseMiddleware<ExceptionMiddleware>();
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 // ---------- /health: kiểm tra kết nối PostgreSQL ----------
