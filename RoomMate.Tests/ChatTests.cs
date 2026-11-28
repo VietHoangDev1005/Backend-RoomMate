@@ -166,7 +166,9 @@ public sealed class ChatTests(ApiFactory api) : ApiTestBase(api)
         var outsider = AccessOf(await CreateVerifiedAccount(NewEmail()));
         await AssertError(await Post("/api/reports", new { targetType = "Conversation", targetId = id, reason = "Other" }, accessToken: outsider),
             HttpStatusCode.NotFound, "REPORT_TARGET_NOT_FOUND");
-        await AssertError(await Post("/api/reports", new { targetType = "Room", targetId = s.Room, reason = "Other" }, accessToken: s.Tenant),
+        await AssertError(await Post("/api/reports", new { targetType = "Room", targetId = s.Room, reason = "Other" }, accessToken: s.Landlord),
+            HttpStatusCode.NotFound, "REPORT_TARGET_NOT_FOUND");
+        await AssertError(await Post("/api/reports", new { targetType = "Planet", targetId = s.Room, reason = "Other" }, accessToken: s.Tenant),
             HttpStatusCode.BadRequest, "VALIDATION_FAILED");
         await AssertError(await Post("/api/reports", new { targetType = "User", targetId = s.TenantId.ToString(), reason = "Spam" }, accessToken: s.Tenant),
             HttpStatusCode.BadRequest, "VALIDATION_FAILED");
