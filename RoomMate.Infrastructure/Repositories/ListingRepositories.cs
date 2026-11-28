@@ -11,6 +11,7 @@ public sealed class CatalogRepository(AppDbContext db) : ICatalogRepository
 {
     public Task<List<ProvinceResponse>> GetProvincesAsync(CancellationToken ct) =>
         db.Wards.AsNoTracking()
+            .Where(w => w.RetiredAt == null)
             .GroupBy(w => new { w.ProvinceCode, w.ProvinceName, w.ProvinceKind })
             .OrderBy(g => g.Key.ProvinceName)
             .Select(g => new ProvinceResponse(g.Key.ProvinceCode, g.Key.ProvinceName, g.Key.ProvinceKind))
@@ -18,12 +19,16 @@ public sealed class CatalogRepository(AppDbContext db) : ICatalogRepository
 
     public Task<List<WardResponse>> GetWardsAsync(string provinceCode, CancellationToken ct) =>
         db.Wards.AsNoTracking()
-            .Where(w => w.ProvinceCode == provinceCode)
+            .Where(w => w.ProvinceCode == provinceCode && w.RetiredAt == null)
             .OrderBy(w => w.Name)
             .Select(w => new WardResponse(w.Id, w.Code, w.Name, w.Kind))
             .ToListAsync(ct);
 
     public Task<Ward?> GetWardAsync(int id, CancellationToken ct) => db.Wards.FirstOrDefaultAsync(w => w.Id == id, ct);
+
+    public Task<List<Ward>> GetAllWardsForSyncAsync(CancellationToken ct) => db.Wards.ToListAsync(ct);
+
+    public void AddWard(Ward ward) => db.Wards.Add(ward);
 
     public Task<List<Amenity>> GetVisibleAmenitiesAsync(CancellationToken ct) =>
         db.Amenities.AsNoTracking().Where(a => !a.IsHidden).OrderBy(a => a.SortOrder).ThenBy(a => a.Id).ToListAsync(ct);

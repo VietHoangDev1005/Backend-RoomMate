@@ -10,6 +10,9 @@ public interface ICatalogService
 
     Task<List<WardResponse>> GetWardsAsync(string provinceCode, CancellationToken ct);
 
+    /// <summary>Xã/phường theo id kể cả đã ngừng, kèm xã/phường hiện hành đã tiếp nhận nó; null nếu không có.</summary>
+    Task<WardDetailResponse?> GetWardAsync(int id, CancellationToken ct);
+
     Task<List<AmenityResponse>> GetAmenitiesAsync(CancellationToken ct);
 }
 
