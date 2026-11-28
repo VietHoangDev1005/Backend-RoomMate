@@ -8,12 +8,13 @@ public record ChatMessageResponse(long Id, Guid ConversationId, Guid? SenderId, 
 /// <summary>
 /// Một hội thoại nhìn từ người đang đăng nhập. OtherLastReadMessageId: tin cuối bên kia đã xem (hiện "Đã xem" - FR-CHAT-02).
 /// IBlocked: mình đang chặn người kia; BlockedMe: người kia chặn mình (không gửi được tin - BR-31).
+/// Chat nhóm của lượt thuê (Type = Household, FR-TEN-06): OtherUser null, Household có tên phòng và các thành viên.
 /// </summary>
 public record ConversationResponse(
     Guid Id,
     string Type,
     ChatRoomCard? Room,
-    PersonSummary OtherUser,
+    PersonSummary? OtherUser,
     ChatMessageResponse? LastMessage,
     int UnreadCount,
     long? MyLastReadMessageId,
@@ -21,7 +22,8 @@ public record ConversationResponse(
     bool IBlocked,
     bool BlockedMe,
     DateTime? LastMessageAt,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    HouseholdSummary? Household = null);
 
 /// <summary>Tin nhắn mới nhất trước; NextBefore: gửi lại làm "before" để tải tin cũ hơn, null là hết.</summary>
 public record MessagePageResponse(List<ChatMessageResponse> Items, long? NextBefore);
