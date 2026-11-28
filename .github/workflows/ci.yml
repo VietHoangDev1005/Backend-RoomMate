@@ -1,0 +1,65 @@
+# Build và chạy toàn bộ test cho nhánh develop (nhánh tích hợp) và main.
+# Mọi pull request vào develop hoặc main phải qua workflow này; develop xanh thì mới merge develop vào main.
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      # PostgreSQL có PostGIS (citext, unaccent, pg_trgm có sẵn); test tự tạo database roommate_test từ database/schema.sql.
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+
+    env:
+      ROOMMATE_TEST_DB: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=postgres
+      ConnectionStrings__Redis: localhost:6379,abortConnect=False
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore RoomMate.slnx
+
+      - name: Build
+        run: dotnet build RoomMate.slnx --no-restore -c Release
+
+      - name: Test
+        run: dotnet test RoomMate.Tests --no-build -c Release --logger "trx;LogFileName=results.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
