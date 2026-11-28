@@ -179,6 +179,28 @@ Lượt xem (BR-26): mỗi người (hoặc mỗi thiết bị với Khách) m�
 Nước tính theo m³ mà không nhập `waterM3` thì ước tính giả định 4 m³/người (`waterAssumed: true`).
 Chưa làm ở mục này: lọc theo trường và bản đồ (FR-SRCH-03, 06), chia sẻ link (FR-SRCH-11, phía app/web dùng `GET /api/rooms/{id}`).
 
+## Lịch xem phòng (FR-APT-01 đến FR-APT-04, BR-32, BR-33)
+
+| Endpoint | Việc |
+|---|---|
+| `POST /api/rooms/{roomId}/appointments` | Người thuê đặt lịch `{ scheduledAt, note? }`; lịch bắt đầu ở `Pending` (Chờ xác nhận) |
+| `GET /api/users/me/appointments?status=` | Lịch của người thuê, giờ hẹn mới nhất trước |
+| `GET /api/landlord/appointments?status=&from=&to=` | Lịch của chủ trọ, giờ hẹn sớm nhất trước; `from`/`to` (tối đa 31 ngày) cho dạng lịch tuần |
+| `GET /api/appointments/{id}` | Một lịch (chỉ người thuê hoặc chủ trọ liên quan) |
+| `POST /api/appointments/{id}/confirm` | Chủ trọ xác nhận lịch `Pending` trước giờ hẹn |
+| `POST /api/appointments/{id}/reject` | Chủ trọ từ chối `{ reason }` |
+| `POST /api/appointments/{id}/cancel` | Một trong hai bên hủy lịch `Pending`/`Confirmed` trước giờ hẹn, `{ reason }` |
+
+Quy tắc (BR-32):
+- `scheduledAt` phải có múi giờ (`Z` hoặc `+07:00`), cách hiện tại ít nhất 2 giờ, trong 14 ngày tới, trong khung
+  7:00–21:00 giờ Việt Nam; giây bị bỏ.
+- Chỉ đặt được phòng đang hiển thị công khai.
+- Mỗi người thuê có tối đa một lịch `Pending`/`Confirmed` cho mỗi phòng và tối đa 5 lịch `Pending` cùng lúc.
+
+`AppointmentStatusJob` (mỗi 5 phút, BR-33): lịch `Pending` đến giờ hẹn thành `Expired`; lịch `Confirmed` quá giờ hẹn 2 giờ
+thành `Completed`. Xác nhận lịch đã quá giờ cũng chuyển ngay sang `Expired`.
+Chưa làm (cùng FR-NOTI): báo cho bên còn lại khi lịch đổi trạng thái và nhắc lịch trước 2 giờ (FR-APT-05).
+
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
 
 Mọi endpoint `/api/admin/*` chỉ cho tài khoản vai trò Admin (vai trò khác nhận 403). Admin đăng nhập bằng `POST /api/auth/login`.
