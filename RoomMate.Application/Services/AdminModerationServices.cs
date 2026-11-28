@@ -63,8 +63,8 @@ public sealed class AdminDashboardService(IAdminRepository admin, IOptions<Quota
 public sealed class AdminUserService(
     IAdminRepository admin,
     IUserRepository users,
-    IRefreshTokenRepository refreshTokens,
     IAuditLogRepository audit,
+    INotificationService notifications,
     IPasswordHashService passwordHasher,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IAdminUserService
@@ -112,8 +112,11 @@ public sealed class AdminUserService(
         user.UpdatedAt = now;
         Log(actorId, AuditAction.LockUser, user.Id, reason);
         await unitOfWork.SaveChangesAsync(ct);
-        // BR-07: đăng xuất mọi thiết bị; tin của chủ trọ tự ngừng hiển thị vì tìm kiếm chỉ lấy chủ trọ đang hoạt động.
-        await refreshTokens.RevokeAllAsync(user.Id, now, ct);
+        // BR-07: từ giờ không đăng nhập và không làm mới phiên được (AuthService kiểm tra trạng thái), mọi chức năng từ chối
+        // tài khoản bị khóa; tin của chủ trọ tự ngừng hiển thị vì tìm kiếm chỉ lấy chủ trọ đang hoạt động. Phiên không bị
+        // thu hồi để thông báo đẩy BR-82 còn tìm được thiết bị của người bị khóa.
+        await notifications.PushOnlyAsync(user.Id, NotificationType.AccountLocked,
+            new Dictionary<string, string> { ["reason"] = reason }, new Dictionary<string, string>(), ct);
         return ToResponse(user);
     }
 

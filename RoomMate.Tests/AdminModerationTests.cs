@@ -49,11 +49,18 @@ public sealed class AdminModerationTests(ApiFactory api) : ApiTestBase(api)
         var tenantEmail = NewEmail();
         var session = await CreateVerifiedAccount(tenantEmail);
         var tenantId = await UserId(tenantEmail);
+        var device = "fcm-" + Guid.NewGuid().ToString("N");
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, "/api/users/me/push-token",
+            new { refreshToken = RefreshOf(session), fcmToken = device, platform = "Android" }, AccessOf(session))).StatusCode);
 
         await AssertError(await Lock(staff, tenantId, ""), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
         var locked = await Json(await Lock(staff, tenantId, "Đăng tin lừa đảo"));
         Assert.Equal(("Locked", "Đăng tin lừa đảo"), (locked.GetProperty("status").GetString(), locked.GetProperty("lockReason").GetString()));
         await AssertError(await Lock(staff, tenantId, "Lần nữa"), HttpStatusCode.Conflict, "USER_ALREADY_LOCKED");
+
+        // BR-82: người bị khóa nhận thông báo đẩy kèm lý do.
+        var push = await Api.Push.WaitForAsync(device, "AccountLocked");
+        Assert.Contains("Đăng tin lừa đảo", push!.Body);
 
         // BR-07: không đăng nhập được, phiên cũ không làm mới được.
         await AssertError(await Post("/api/auth/login", new { account = tenantEmail, password = GoodPassword }), HttpStatusCode.Forbidden, "ACCOUNT_LOCKED");

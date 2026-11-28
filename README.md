@@ -318,7 +318,7 @@ Không ai khóa được tài khoản Admin hay tự khóa mình qua API (403 `U
 | `GET /api/admin/dashboard` | Người dùng theo vai trò, mới trong 7 và 30 ngày; tin theo trạng thái duyệt và trạng thái phòng, số tin chờ duyệt; số báo cáo đang mở; lượt gọi Gemini, OpenRouteService, email hôm nay (giờ Việt Nam) so với hạn mức, `warning` khi từ 80% (NFR-12) |
 | `GET /api/admin/users?q=&role=&status=&page=` | Tìm theo tên (gõ không dấu được), email hoặc số điện thoại, 20 người mỗi trang |
 | `GET /api/admin/users/{id}` | Hồ sơ, tin đăng (chủ trọ), số báo cáo đang mở nhắm vào người này |
-| `POST /api/admin/users/{id}/lock` | `{ reason }` bắt buộc (BR-82): người bị khóa thấy lý do khi đăng nhập, mọi phiên bị đăng xuất, tin của chủ trọ ngừng hiển thị (BR-07) |
+| `POST /api/admin/users/{id}/lock` | `{ reason }` bắt buộc (BR-82): người bị khóa nhận thông báo đẩy và thấy lý do khi đăng nhập, không đăng nhập hay làm mới phiên được nữa, tin của chủ trọ ngừng hiển thị (BR-07) |
 | `POST /api/admin/users/{id}/unlock` | Mở khóa |
 | `POST /api/admin/staff` | Chỉ Admin: `{ email, fullName, password, phone?, language? }` tạo tài khoản Staff đã xác minh; Staff tự đổi mật khẩu sau khi đăng nhập |
 | `GET /api/admin/reports?targetType=&page=` | Đối tượng có báo cáo đang mở, nhiều lượt báo cáo lên đầu; mỗi dòng kèm tóm tắt nội dung, người đăng, số lượt theo lý do |

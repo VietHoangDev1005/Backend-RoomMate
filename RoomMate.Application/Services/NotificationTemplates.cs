@@ -29,6 +29,8 @@ public static class NotificationTemplates
             "Listing approved", "\"{room}\" is now visible to tenants."),
         [NotificationType.ListingRejected] = ("Tin bị từ chối", "\"{room}\" chưa được duyệt: {reason}. Sửa tin để gửi duyệt lại.",
             "Listing rejected", "\"{room}\" was not approved: {reason}. Edit it to resubmit."),
+        [NotificationType.AccountLocked] = ("Tài khoản bị khóa", "Tài khoản của bạn đã bị khóa: {reason}",
+            "Account locked", "Your account has been locked: {reason}"),
         [NotificationType.ListingSuspended] = ("Tin bị tạm ẩn", "\"{room}\" đã bị tạm ẩn: {reason}",
             "Listing suspended", "\"{room}\" has been suspended: {reason}"),
         [NotificationType.ListingReopened] = ("Tin được mở lại", "\"{room}\" đã được mở lại.",
