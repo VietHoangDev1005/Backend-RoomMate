@@ -35,14 +35,17 @@ public sealed class AuthSessionTests(ApiFactory api) : ApiTestBase(api)
         var email = NewEmail();
         await CreateVerifiedAccount(email);
 
-        var wrongPassword = await AssertError(await Login(email, "Wrong@123"), HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
-        var unknownEmail = await AssertError(await Login(NewEmail(), GoodPassword), HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
-        var unknownPhone = await AssertError(await Login(NewPhone(), GoodPassword), HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
-        var garbage = await AssertError(await Login("not-an-account", GoodPassword), HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
+        var wrongPassword = await Login(email, "Wrong@123");
+        var unknownEmail = await Login(NewEmail(), GoodPassword);
+        var unknownPhone = await Login(NewPhone(), GoodPassword);
+        var garbage = await Login("not-an-account", GoodPassword);
+        foreach (var res in new[] { wrongPassword, unknownEmail, unknownPhone, garbage })
+            await AssertError(res, HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
 
-        var message = wrongPassword.GetProperty("message").GetString();
+        var message = await MessageOf(wrongPassword);
         Assert.Equal("Incorrect email, phone number or password.", message);
-        Assert.All(new[] { unknownEmail, unknownPhone, garbage }, b => Assert.Equal(message, b.GetProperty("message").GetString()));
+        foreach (var res in new[] { unknownEmail, unknownPhone, garbage })
+            Assert.Equal(message, await MessageOf(res));
     }
 
     [Fact]
@@ -118,8 +121,9 @@ public sealed class AuthSessionTests(ApiFactory api) : ApiTestBase(api)
         await Api.ExecuteAsync("update users set status = 'Locked', lock_reason = @r, locked_at = now() where email = @e",
             ("r", "Posting fake listings"), ("e", email));
 
-        var login = await AssertError(await Login(email, GoodPassword), HttpStatusCode.Forbidden, "ACCOUNT_LOCKED");
-        Assert.Equal("Your account has been locked. Reason: Posting fake listings", login.GetProperty("message").GetString());
+        var login = await Login(email, GoodPassword);
+        await AssertError(login, HttpStatusCode.Forbidden, "ACCOUNT_LOCKED");
+        Assert.Equal("Your account has been locked. Reason: Posting fake listings", await MessageOf(login));
         await AssertError(await Refresh(RefreshOf(session)), HttpStatusCode.Forbidden, "ACCOUNT_LOCKED");
         Assert.Equal(0L, await ActiveSessions(email));
     }
@@ -162,9 +166,9 @@ public sealed class AuthSessionTests(ApiFactory api) : ApiTestBase(api)
         var phone = await CreateVerifiedAccount(email);
         var laptop = await Json(await Login(email, GoodPassword));
 
-        Assert.Equal(HttpStatusCode.NoContent, (await Post("/api/auth/logout", new { refreshToken = RefreshOf(phone) })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post("/api/auth/logout", new { refreshToken = RefreshOf(phone) })).StatusCode);
         // Đăng xuất lần hai vẫn thành công.
-        Assert.Equal(HttpStatusCode.NoContent, (await Post("/api/auth/logout", new { refreshToken = RefreshOf(phone) })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post("/api/auth/logout", new { refreshToken = RefreshOf(phone) })).StatusCode);
 
         Assert.Equal(HttpStatusCode.OK, (await Refresh(RefreshOf(laptop))).StatusCode);
         Assert.Equal(1L, await ActiveSessions(email));
@@ -182,7 +186,7 @@ public sealed class AuthSessionTests(ApiFactory api) : ApiTestBase(api)
 
         var res = await Post("/api/auth/logout-all", null, accessToken: AccessOf(laptop));
 
-        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal(0L, await ActiveSessions(email));
         await AssertError(await Refresh(RefreshOf(phone)), HttpStatusCode.Unauthorized, "SESSION_REVOKED");
     }

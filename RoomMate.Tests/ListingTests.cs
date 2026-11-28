@@ -205,7 +205,7 @@ public sealed class ListingTests(ApiFactory api) : ApiTestBase(api)
         Assert.Equal("Approved", confirmed.GetProperty("approvalStatus").GetString());
         Assert.True(confirmed.GetProperty("lastConfirmedAt").GetDateTime() > Api.Time.GetUtcNow().UtcDateTime.AddMinutes(-1));
 
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Delete, $"{Properties}/{propertyId}", null, token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, $"{Properties}/{propertyId}", null, token)).StatusCode);
         await AssertError(await Send(HttpMethod.Get, $"{Rooms}/{roomId}", null, token), HttpStatusCode.NotFound, "ROOM_NOT_FOUND");
         Assert.Equal(1, await Api.ScalarAsync<long>("select count(*) from rooms where id = @id and deleted_at is not null", ("id", Guid.Parse(roomId))));
     }

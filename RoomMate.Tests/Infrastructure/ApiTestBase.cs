@@ -76,16 +76,36 @@ public abstract class ApiTestBase
 
     protected static string RefreshOf(JsonElement session) => session.GetProperty("refreshToken").GetString()!;
 
-    protected static async Task<JsonElement> Json(HttpResponseMessage res) =>
-        JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
+    /// <summary>Body APIResponse { statusCode, message, content, error }: kiểm tra statusCode khớp HTTP rồi trả content (thành công) hoặc error (lỗi).</summary>
+    protected static async Task<JsonElement> Json(HttpResponseMessage res)
+    {
+        var root = await Envelope(res);
+        return root.GetProperty("error").ValueKind == JsonValueKind.Null ? root.GetProperty("content") : root.GetProperty("error");
+    }
 
+    /// <summary>Toàn bộ APIResponse, đã kiểm tra đủ 4 trường và statusCode trùng mã HTTP.</summary>
+    protected static async Task<JsonElement> Envelope(HttpResponseMessage res)
+    {
+        var text = await res.Content.ReadAsStringAsync();
+        var root = JsonDocument.Parse(text).RootElement;
+        Assert.True(root.TryGetProperty("statusCode", out var statusCode) && root.TryGetProperty("message", out _)
+            && root.TryGetProperty("error", out _) && root.TryGetProperty("content", out _), $"Not an APIResponse: {text}");
+        Assert.Equal((int)res.StatusCode, statusCode.GetInt32());
+        return root;
+    }
+
+    /// <summary>APIResponse.message (thông báo lỗi hoặc thành công).</summary>
+    protected static async Task<string> MessageOf(HttpResponseMessage res) => (await Envelope(res)).GetProperty("message").GetString()!;
+
+    /// <summary>Kiểm tra lỗi theo quy ước APIResponse; trả về error { code, errors?, retryAfterSeconds? }.</summary>
     protected static async Task<JsonElement> AssertError(HttpResponseMessage res, HttpStatusCode status, string code)
     {
-        var body = await Json(res);
+        var body = await Envelope(res);
         Assert.True(res.StatusCode == status, $"Expected {(int)status} {code}, got {(int)res.StatusCode}: {body}");
-        Assert.Equal(code, body.GetProperty("code").GetString());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("content").ValueKind);
+        Assert.Equal(code, body.GetProperty("error").GetProperty("code").GetString());
         Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("message").GetString()));
-        return body;
+        return body.GetProperty("error");
     }
 
     // ---------- Dãy trọ, phòng (dùng chung cho test đăng tin, duyệt tin, tìm kiếm) ----------

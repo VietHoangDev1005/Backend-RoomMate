@@ -123,7 +123,7 @@ public sealed class UserAccountTests(ApiFactory api) : ApiTestBase(api)
         Assert.Equal("NGUYEN VAN DUC", body.GetProperty("accountName").GetString());
         Assert.True((await Json(await Send(HttpMethod.Get, Me, null, token))).GetProperty("hasPayoutAccount").GetBoolean());
 
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Delete, url, null, token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, url, null, token)).StatusCode);
         await AssertError(await Send(HttpMethod.Get, url, null, token), HttpStatusCode.NotFound, "PAYOUT_ACCOUNT_NOT_FOUND");
     }
 
@@ -199,7 +199,7 @@ public sealed class UserAccountTests(ApiFactory api) : ApiTestBase(api)
         var token = AccessOf(session);
 
         await AssertError(await Send(HttpMethod.Delete, Me, new { password = "Wrong@123" }, token), HttpStatusCode.BadRequest, "PASSWORD_INCORRECT");
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Delete, Me, new { password = GoodPassword }, token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, Me, new { password = GoodPassword }, token)).StatusCode);
 
         Assert.Equal("Deleted user", await Api.ScalarAsync<string>("select full_name from users where email = @e", ("e", email)));
         await AssertError(await Send(HttpMethod.Get, Me, null, token), HttpStatusCode.Unauthorized, "UNAUTHORIZED");
@@ -248,7 +248,7 @@ public sealed class UserAccountTests(ApiFactory api) : ApiTestBase(api)
             insert into expense_shares (expense_id, member_id, amount) values (@s, @m, 100000);
             """, ("s", Guid.NewGuid()), ("t", tenancyId), ("f", friendId), ("m", memberId), ("u", userId));
 
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Delete, Me, new { password = GoodPassword }, token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, Me, new { password = GoodPassword }, token)).StatusCode);
     }
 
     [Fact]
