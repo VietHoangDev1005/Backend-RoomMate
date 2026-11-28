@@ -81,6 +81,8 @@ builder.Services.AddAuthorization();
 // ---------- Job nền (BackgroundService, không dùng Hangfire) ----------
 builder.Services.AddSingleton<UnverifiedAccountCleanupJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UnverifiedAccountCleanupJob>());
+builder.Services.AddSingleton<ListingMaintenanceJob>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ListingMaintenanceJob>());
 
 // ---------- API ----------
 builder.Services.AddControllers();
