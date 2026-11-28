@@ -140,11 +140,12 @@ public sealed class SearchTests(ApiFactory api) : ApiTestBase(api)
         var (_, landlord, propertyId) = await Setup();
         var room = await ApprovedRoom(landlord, propertyId);
         await Sql("update rooms set amenity_ids = '{1,2}' where id = @id", room);
+        var campusId = Guid.NewGuid();
         await Api.ExecuteAsync("""
             insert into campuses (id, school_name, school_short_name, name, address, ward_id, location)
             select @c, 'Đại học Thử', 'DHT', 'Cơ sở 1', '1 Đường A', ward_id, location from properties where id = @p;
             insert into property_campus_travel (property_id, campus_id, straight_line_meters, walk_seconds) values (@p, @c, 850, 690);
-            """, ("c", Guid.NewGuid()), ("p", Guid.Parse(propertyId)));
+            """, ("c", campusId), ("p", Guid.Parse(propertyId)));
 
         var res = await Client.GetAsync($"/api/rooms/{room}");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
@@ -153,7 +154,8 @@ public sealed class SearchTests(ApiFactory api) : ApiTestBase(api)
         Assert.Equal(2, detail.GetProperty("amenities").GetArrayLength());
         Assert.Equal("23:00", detail.GetProperty("property").GetProperty("curfewTime").GetString());
         Assert.Equal(1, detail.GetProperty("landlord").GetProperty("activeListings").GetInt32());
-        var travel = Assert.Single(detail.GetProperty("travelTimes").EnumerateArray());
+        // Dãy trọ có thể có thêm cơ sở trường của test khác trong 10 km; chỉ xét cơ sở của test này.
+        var travel = Assert.Single(detail.GetProperty("travelTimes").EnumerateArray(), t => t.GetProperty("campusId").GetGuid() == campusId);
         Assert.Equal((850, 12), (travel.GetProperty("straightLineMeters").GetInt32(), travel.GetProperty("walkMinutes").GetInt32()));
         Assert.False(detail.GetProperty("isSaved").GetBoolean());
 

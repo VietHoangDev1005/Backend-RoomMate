@@ -87,10 +87,13 @@ public sealed class ListingTests(ApiFactory api) : ApiTestBase(api)
         var propertyId = await CreateProperty(token, wardId);
         var roomId = await CreateRoom(token, propertyId);
         await Approve(roomId);
+        // Giả lập dãy trọ đã có thời gian đi tới một cơ sở trường (dòng do job OpenRouteService ghi).
         await Api.ExecuteAsync("""
-            insert into property_campus_travel (property_id, campus_id, straight_line_meters)
-            select @p, id, 500 from campuses limit 1
+            insert into property_campus_travel (property_id, campus_id, straight_line_meters, walk_seconds, computed_at)
+            select @p, id, 500, 400, now() from campuses limit 1
+            on conflict (property_id, campus_id) do update set walk_seconds = 400, computed_at = now()
             """, ("p", Guid.Parse(propertyId)));
+        await Api.ExecuteAsync("update properties set travel_times_computed_at = now() where id = @p", ("p", Guid.Parse(propertyId)));
 
         var fees = await Send(HttpMethod.Put, $"{Properties}/{propertyId}", PropertyBody(wardId, electricity: 4_000), token);
         Assert.Equal(HttpStatusCode.OK, fees.StatusCode);
@@ -99,7 +102,10 @@ public sealed class ListingTests(ApiFactory api) : ApiTestBase(api)
         var moved = await Send(HttpMethod.Put, $"{Properties}/{propertyId}", PropertyBody(wardId, latitude: 10.80), token);
         Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
         Assert.Equal("PendingReview", await ApprovalOf(roomId));
-        Assert.Equal(0, await Api.ScalarAsync<long>("select count(*) from property_campus_travel where property_id = @p", ("p", Guid.Parse(propertyId))));
+        // BR-22: dời vị trí thì thời gian đi cũ bị xóa, khoảng cách chim bay tính lại ngay, dãy trọ chờ job tính thời gian đi.
+        Assert.Equal(0, await Api.ScalarAsync<long>("select count(*) from property_campus_travel where property_id = @p and walk_seconds is not null",
+            ("p", Guid.Parse(propertyId))));
+        Assert.Null(await Api.ScalarAsync<DateTime?>("select travel_times_computed_at from properties where id = @p", ("p", Guid.Parse(propertyId))));
     }
 
     // ---------- Phòng ----------
