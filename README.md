@@ -81,6 +81,22 @@ dotnet ef dbcontext scaffold "Name=ConnectionStrings:DefaultConnection" Npgsql.E
 dotnet run --project RoomMate.Presentation
 ```
 
+## Quy ước response cho FE (`APIResponse`)
+
+Mọi API (trừ `/health`) trả cùng một dạng, khai báo ở `RoomMate.Domain/DTO/APIResponse.cs`:
+
+```json
+{ "statusCode": 200, "message": "Success", "content": { "...": "dữ liệu" }, "error": null }
+{ "statusCode": 400, "message": "One or more fields are invalid.", "content": null,
+  "error": { "code": "VALIDATION_FAILED", "errors": { "email": ["..."] }, "retryAfterSeconds": null } }
+```
+
+- `statusCode` luôn trùng mã HTTP. `message` là tiếng Anh: thành công là `Success`, hoặc `Created successfully` khi trả 201.
+- Thành công: `content` là dữ liệu (object, mảng, trang kết quả) và `error = null`. API không có dữ liệu trả 200 với `content = null`; không dùng 204.
+- Lỗi: `content = null`, `error.code` là mã cố định để FE dịch và rẽ nhánh, `error.errors` là lỗi theo từng trường, `error.retryAfterSeconds` là số giây phải chờ (429).
+- Controller chỉ trả `Ok(data)` / `CreatedAtAction(...)` / `NoContent()`; `ApiResponseFilter` tự bọc. Lỗi thì `throw new AppException(status, code, message)`,
+  `ExceptionMiddleware` đổi ra cùng dạng; body JSON sai cú pháp (VALIDATION_FAILED), 401 UNAUTHORIZED và 403 FORBIDDEN cũng vậy.
+
 ## Tài khoản và xác thực (FR-AUTH-01 đến FR-AUTH-09)
 
 | Endpoint | Việc |
@@ -90,8 +106,8 @@ dotnet run --project RoomMate.Presentation
 | `POST /api/auth/register/verify-otp` | `{ email, code }` → kích hoạt tài khoản và trả access token (15 phút) + refresh token |
 | `POST /api/auth/login` | `{ account, password }` (account là email hoặc số điện thoại) → token. Sai 5 lần liên tiếp khóa 15 phút; sai tài khoản hay mật khẩu đều báo chung `INVALID_CREDENTIALS` |
 | `POST /api/auth/refresh` | `{ refreshToken }` → cặp token mới, token cũ bị thu hồi; dùng lại token cũ thì mọi phiên bị thu hồi |
-| `POST /api/auth/logout` | `{ refreshToken }` → 204, đăng xuất thiết bị hiện tại |
-| `POST /api/auth/logout-all` | Header `Authorization: Bearer <accessToken>` → 204, đăng xuất mọi thiết bị |
+| `POST /api/auth/logout` | `{ refreshToken }` → 200, đăng xuất thiết bị hiện tại |
+| `POST /api/auth/logout-all` | Header `Authorization: Bearer <accessToken>` → 200, đăng xuất mọi thiết bị |
 | `POST /api/auth/password/forgot` | `{ account }` → gửi mã đặt lại mật khẩu về email của tài khoản (trả email đã che) |
 | `POST /api/auth/password/reset` | `{ account, code, newPassword }` → đặt mật khẩu mới, thu hồi mọi phiên, bỏ khóa đăng nhập |
 | `POST /api/auth/password/change` | Bearer + `{ currentPassword, newPassword }` → token mới cho thiết bị này, các thiết bị khác bị đăng xuất |
@@ -105,7 +121,7 @@ dotnet run --project RoomMate.Presentation
 **Job nền (BackgroundService, không dùng Hangfire):** `UnverifiedAccountCleanupJob` chạy khi API khởi động và mỗi giờ,
 xóa hẳn tài khoản chưa xác minh đã tạo quá 12 giờ (BR-09, `Otp:UnverifiedAccountLifetimeHours`).
 
-Lỗi luôn có dạng `{ code, message, errors?, retryAfterSeconds? }`, thông báo tiếng Anh; 429 kèm header `Retry-After`.
+Lỗi theo quy ước `APIResponse` (mục bên dưới), FE dịch theo `error.code`; 429 kèm header `Retry-After`.
 Quy tắc: mã hết hạn sau 60 giây (nhập đúng cũng không được); chỉ mã mới nhất dùng được; mỗi mã sai 5 lần thì hết hiệu lực;
 gửi lại cách nhau 60 giây; mỗi email và mỗi IP gửi tối đa 5 lần trong 24 giờ; lần gửi thứ 6 (hoặc mã thứ 5 bị nhập sai 5 lần)
 khóa email 24 giờ và xóa bản ghi đăng ký chưa xác minh. Các con số nằm ở mục `Otp` trong `appsettings.json`.
