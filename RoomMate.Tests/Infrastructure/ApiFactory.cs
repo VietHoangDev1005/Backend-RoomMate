@@ -1,0 +1,174 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using RoomMate.Application.RepositoryInterfaces;
+using RoomMate.Application.ServiceInterfaces;
+using StackExchange.Redis;
+
+namespace RoomMate.Tests.Infrastructure;
+
+/// <summary>
+/// Dựng API thật trên database test riêng "roommate_test" ở PostgreSQL trên máy (tạo mới từ database/schema.sql mỗi lần chạy),
+/// thay bộ gửi email bằng bản giả để đọc mã OTP và thay đồng hồ bằng FakeTimeProvider để thử các mốc thời gian.
+/// Chuỗi kết nối gốc lấy từ biến môi trường ROOMMATE_TEST_DB, nếu không có thì từ ConnectionStrings:LocalConnection
+/// trong RoomMate.Presentation/appsettings.Development.json. Không bao giờ chạy trên database Supabase dùng chung.
+/// OTP lưu trên Redis thật (ConnectionStrings:Redis) với tiền tố khóa riêng cho mỗi lần chạy, xóa sạch khi xong.
+/// </summary>
+public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    public const string TestDatabase = "roommate_test";
+
+    public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
+
+    public FakeEmailSender Emails { get; } = new();
+
+    public string ConnectionString { get; private set; } = "";
+
+    public string RedisKeyPrefix { get; } = $"roommate-test:{Guid.NewGuid():N}:";
+
+    public IOtpStore OtpStore => Services.GetRequiredService<IOtpStore>();
+
+    public async Task InitializeAsync()
+    {
+        var root = SolutionRoot();
+        var baseCs = Environment.GetEnvironmentVariable("ROOMMATE_TEST_DB") ?? ReadLocalConnection(root);
+
+        var admin = new NpgsqlConnectionStringBuilder(baseCs) { Database = "postgres", Pooling = false };
+        await using (var conn = new NpgsqlConnection(admin.ConnectionString))
+        {
+            await conn.OpenAsync();
+            await new NpgsqlCommand($"DROP DATABASE IF EXISTS {TestDatabase} WITH (FORCE)", conn).ExecuteNonQueryAsync();
+            await new NpgsqlCommand($"CREATE DATABASE {TestDatabase}", conn).ExecuteNonQueryAsync();
+        }
+
+        ConnectionString = new NpgsqlConnectionStringBuilder(baseCs) { Database = TestDatabase }.ConnectionString;
+        await using (var conn = new NpgsqlConnection(ConnectionString))
+        {
+            await conn.OpenAsync();
+            var schema = await File.ReadAllTextAsync(Path.Combine(root, "database", "schema.sql"));
+            await new NpgsqlCommand(schema, conn).ExecuteNonQueryAsync();
+        }
+
+        // Biến môi trường được WebApplication.CreateBuilder đọc ngay từ đầu và ghi đè appsettings.Development.json.
+        Environment.SetEnvironmentVariable("ConnectionStrings__DefaultConnection", ConnectionString);
+        Environment.SetEnvironmentVariable("Otp__RedisKeyPrefix", RedisKeyPrefix);
+        Environment.SetEnvironmentVariable("Jwt__Key", "test-jwt-signing-key-0123456789-0123456789");
+        Environment.SetEnvironmentVariable("Jwt__RefreshTokenExpiryDays", "30");
+        Environment.SetEnvironmentVariable("Admin__Email", "");
+    }
+
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        // Xóa mọi khóa Redis của lần chạy test này.
+        var redis = Services.GetRequiredService<IConnectionMultiplexer>();
+        var server = redis.GetServer(redis.GetEndPoints()[0]);
+        var keys = new List<RedisKey>();
+        await foreach (var key in server.KeysAsync(pattern: RedisKeyPrefix + "*")) keys.Add(key);
+        if (keys.Count > 0) await redis.GetDatabase().KeyDeleteAsync(keys.ToArray());
+        await base.DisposeAsync();
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Time);
+            services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
+        });
+    }
+
+    public async Task<T?> ScalarAsync<T>(string sql, params (string Name, object? Value)[] parameters)
+    {
+        await using var conn = new NpgsqlConnection(ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        foreach (var (name, value) in parameters) cmd.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        var result = await cmd.ExecuteScalarAsync();
+        return result is null or DBNull ? default : (T)result;
+    }
+
+    public async Task ExecuteAsync(string sql, params (string Name, object? Value)[] parameters)
+    {
+        await using var conn = new NpgsqlConnection(ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        foreach (var (name, value) in parameters) cmd.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static string SolutionRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "RoomMate.slnx"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Không tìm thấy thư mục chứa RoomMate.slnx.");
+    }
+
+    private static string ReadLocalConnection(string root)
+    {
+        var path = Path.Combine(root, "RoomMate.Presentation", "appsettings.Development.json");
+        using var json = JsonDocument.Parse(File.ReadAllText(path));
+        if (json.RootElement.TryGetProperty("ConnectionStrings", out var cs) && cs.TryGetProperty("LocalConnection", out var local))
+            return local.GetString()!;
+        throw new InvalidOperationException("Đặt biến môi trường ROOMMATE_TEST_DB hoặc ConnectionStrings:LocalConnection (PostgreSQL trên máy) để chạy test.");
+    }
+}
+
+/// <summary>Ghi lại email thay vì gửi; FailNext = true thì lần gửi kế tiếp ném lỗi như SMTP hỏng.</summary>
+public sealed partial class FakeEmailSender : IEmailSender
+{
+    private readonly ConcurrentQueue<EmailMessage> _sent = new();
+
+    public volatile bool FailNext;
+
+    public IReadOnlyCollection<EmailMessage> Sent => _sent;
+
+    public Task SendAsync(EmailMessage message, CancellationToken ct)
+    {
+        if (FailNext)
+        {
+            FailNext = false;
+            throw new InvalidOperationException("Simulated SMTP failure");
+        }
+
+        _sent.Enqueue(message);
+        return Task.CompletedTask;
+    }
+
+    public EmailMessage LastTo(string email) =>
+        _sent.Last(m => string.Equals(m.ToEmail, email, StringComparison.OrdinalIgnoreCase));
+
+    public int CountTo(string email) => _sent.Count(m => string.Equals(m.ToEmail, email, StringComparison.OrdinalIgnoreCase));
+
+    public string LastCodeFor(string email) => CodeRegex().Match(LastTo(email).TextBody).Value;
+
+    [GeneratedRegex(@"(?m)^\d{6}$")]
+    private static partial Regex CodeRegex();
+}
+
+/// <summary>TestServer không có IP thật; test đặt IP qua header X-Test-Client-IP để thử giới hạn theo IP.</summary>
+public sealed class TestClientIpStartupFilter : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use(async (context, nextMiddleware) =>
+        {
+            if (context.Request.Headers.TryGetValue("X-Test-Client-IP", out var ip))
+                context.Connection.RemoteIpAddress = IPAddress.Parse(ip!);
+            await nextMiddleware();
+        });
+        next(app);
+    };
+}

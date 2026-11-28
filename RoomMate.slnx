@@ -5,4 +5,5 @@
     <Project Path="RoomMate.Infrastructure/RoomMate.Infrastructure.csproj" />
     <Project Path="RoomMate.Presentation/RoomMate.Presentation.csproj" />
   </Folder>
+  <Project Path="RoomMate.Tests/RoomMate.Tests.csproj" />
 </Solution>
