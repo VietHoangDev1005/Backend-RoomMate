@@ -31,6 +31,7 @@ builder.Services.Configure<OtpSettings>(config.GetSection("Otp"));
 builder.Services.Configure<JwtSettings>(config.GetSection("Jwt"));
 builder.Services.Configure<SmtpSettings>(config.GetSection("SmtpSettings"));
 builder.Services.Configure<LoginSettings>(config.GetSection("Login"));
+builder.Services.Configure<WardSyncSettings>(config.GetSection("WardSync"));
 if (Required("Jwt:Key").Length < 32) throw new InvalidOperationException("Jwt:Key phải dài tối thiểu 32 ký tự.");
 
 // ---------- Service, Repository (Application và Infrastructure) ----------
@@ -83,6 +84,8 @@ builder.Services.AddSingleton<UnverifiedAccountCleanupJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UnverifiedAccountCleanupJob>());
 builder.Services.AddSingleton<ListingMaintenanceJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ListingMaintenanceJob>());
+builder.Services.AddSingleton<WardSyncJob>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<WardSyncJob>());
 
 // ---------- API ----------
 builder.Services.AddControllers();
