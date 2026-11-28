@@ -107,7 +107,29 @@ lượt thuê hoạt động (BR-14, BR-17). Mô tả không được chứa s�
 **Job nền `ListingMaintenanceJob`** (mỗi giờ): phòng Sắp trống đến ngày trống (giờ Việt Nam) chuyển Còn trống; tin Đã duyệt
 không cập nhật hoặc xác nhận trong 45 ngày chuyển Ẩn. Chưa có nhắc ở mốc 30 ngày (chờ hệ thống thông báo FR-NOTI).
 
-Bảng `wards` cần dữ liệu (import CSV, FR-ADM-07) thì chủ trọ mới chọn được xã/phường khi tạo dãy trọ.
+## Danh mục tỉnh/thành, xã/phường tự đồng bộ
+
+`WardSyncJob` (BackgroundService) chạy khi API khởi động và mỗi 24 giờ (`WardSync:IntervalHours`), cập nhật bảng `wards`
+theo mã đơn vị hành chính của Nhà nước. Khi có nghị quyết sáp nhập, đổi tên hay lên phường, app và web tự có danh mục mới,
+không cần sửa code hay API.
+
+- **Nguồn chính:** [ThangLeQuoc/vietnamese-provinces-database](https://github.com/ThangLeQuoc/vietnamese-provinces-database)
+  (MIT), cập nhật theo từng nghị quyết. **Nguồn phụ:** [provinces.open-api.vn](https://provinces.open-api.vn/api/v2/), dùng để
+  tra xã cũ sang xã mới khi sáp nhập và để đối chiếu chéo mỗi lần đồng bộ (chỗ lệch ghi vào log, không ghi đè nguồn chính).
+- **Không bao giờ xóa dòng:** xã/phường không còn trong danh mục được đánh dấu `retired_at` và trỏ tới xã/phường tiếp nhận
+  (`replaced_by_id`). Xã tiếp nhận chỉ được nhận khi đối chiếu hai chiều khớp cả mã lẫn tên. Dãy trọ cũ vẫn hiển thị;
+  `wardIsRetired` trong dãy trọ báo chủ trọ chọn lại xã/phường. Xã/phường đã ngừng không còn trong danh sách chọn mới.
+- **Chặn dữ liệu sai:** cả lần đồng bộ bị bỏ (danh mục cũ giữ nguyên) nếu nguồn có mã trùng, loại đơn vị lạ, xã thuộc tỉnh
+  không có, ít hơn `MinWards` xã, hoặc làm mất hơn `MaxUnresolvedRetirePercent`% xã mà không có bảng chuyển đổi.
+- Tên chuẩn hóa dấu thanh kiểu mới như văn bản hành chính (Hoà -> Hòa, Thuỷ -> Thủy).
+- `GET /api/locations/wards/{id}`: một xã/phường kể cả đã ngừng, kèm `currentWard` là xã/phường hiện hành đã tiếp nhận nó.
+- `POST /api/admin/locations/sync` (Admin): đồng bộ ngay, trả số đã thêm, sửa, ngừng. Lỗi nguồn trả 503
+  `WARD_SOURCE_UNAVAILABLE`, dữ liệu không qua kiểm tra trả 502 `WARD_SYNC_REJECTED`.
+- Nguồn đổi địa chỉ hoặc ra phiên bản mới (ví dụ `/api/v3/`) thì chỉ sửa `WardSync:DatasetUrl`, `WardSync:OpenApiBaseUrl`.
+
+Đối chiếu ngày 28/11/2026: 34 tỉnh/thành (9 thành phố trực thuộc trung ương), 3.321 xã/phường; Bắc Ninh 45 phường, 54 xã
+(NQ 388/NQ-UBTVQH16), Đồng Nai 33 phường, 62 xã (NQ 237/NQ-UBTVQH16). provinces.open-api.vn lúc đó chưa có 22 phường mới này.
+
 
 ## Database dùng chung cho team trên Supabase (gói Free)
 
