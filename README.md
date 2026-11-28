@@ -272,8 +272,38 @@ sau 30 ngày (BR-15, mỗi lần xác nhận nhắc tối đa một lần), xóa
 
 **Realtime** (SignalR `/hubs/realtime`): sự kiện `message` tới cả hai bên khi có tin mới, `read` tới bên kia khi một bên xem.
 **Thông báo đẩy** (FR-CHAT-03): chỉ khi người nhận không có kết nối realtime nào (app đang đóng); tin chat không lưu vào
-trung tâm thông báo vì đã có danh sách hội thoại. Báo cáo phòng, đánh giá, hồ sơ ở ghép và phần Admin xử lý báo cáo làm cùng
-FR-RPT / FR-ADM-05.
+trung tâm thông báo vì đã có danh sách hội thoại. Admin và Staff xử lý báo cáo ở trang quản trị (mục dưới).
+**Chat nhóm của phòng** (FR-TEN-06): mỗi lượt thuê có một hội thoại `Household` dùng chung các endpoint trên, gồm các thành viên
+có tài khoản đang ở (không có chủ trọ); `otherUser` null, `household` có tên phòng và thành viên. Rời phòng thì không đọc được nữa.
+
+## Lượt thuê (FR-TEN-01 đến FR-TEN-07, BR-50 đến BR-54, BR-59)
+
+Lượt thuê là khoảng thời gian một nhóm người ở một phòng. Người quản lý lượt thuê là chủ trọ của phòng hoặc người đại diện
+(một thành viên có tài khoản). Phòng tự quản là lượt thuê người thuê tự tạo khi chủ trọ không dùng app (không gắn tin phòng).
+
+| Endpoint | Việc |
+|---|---|
+| `POST /api/landlord/rooms/{roomId}/tenancy` | Chủ trọ: `{ startDate, billingDay 1-28, electricityReading, waterReading?, monthlyRent?, deposit?, paymentDueDays? 1-15, members?: [{ fullName, phone?, email? }] }`. Tiền thuê, cọc bỏ trống thì lấy từ phòng; chỉ số nước bắt buộc khi tính nước theo m³. Phòng chuyển Đã cho thuê; mỗi phòng một lượt thuê đang hoạt động (409 `ROOM_HAS_TENANCY`) |
+| `GET /api/landlord/tenancies?propertyId=` | Chủ trọ: lượt thuê đang hoạt động theo dãy trọ, kèm người đại diện và hóa đơn kỳ gần nhất |
+| `POST /api/tenancies` | Người thuê tạo phòng tự quản `{ displayName, addressText?, startDate, monthlyRent, deposit?, billingDay }`, tối đa 10 người |
+| `GET /api/users/me/tenancy` | "Phòng của tôi": phòng, chủ trọ, thành viên, 6 hóa đơn gần nhất, id chat nhóm (404 `NO_ACTIVE_TENANCY` nếu chưa ở đâu) |
+| `GET /api/tenancies/{id}` | Xem lượt thuê (chủ trọ hoặc thành viên, kể cả đã rời) |
+| `POST /api/tenancies/{id}/invitations` | `{ email }` hoặc `{ phone }`; thêm `memberId` để mời người đó gộp tài khoản vào thành viên tạm. Người có tài khoản nhận thông báo |
+| `POST /api/tenancies/{id}/members` | Thành viên tạm chưa có tài khoản `{ fullName, phone? }` |
+| `POST /api/tenancies/{id}/invite-code` | Tạo mã mời mới 6 ký tự, hiệu lực 48 giờ (mã chỉ hiện cho người quản lý) |
+| `GET /api/users/me/tenancy-invitations` | Lời mời đang chờ mình (theo tài khoản, email, số điện thoại) |
+| `POST /api/tenancy-invitations/{memberId}/accept`, `.../decline` | Chấp nhận hoặc từ chối |
+| `POST /api/tenancies/join` | Vào phòng bằng `{ code }` |
+| `PUT /api/tenancies/{id}/representative` | `{ memberId }`: đổi người đại diện (phải là thành viên có tài khoản đang ở) |
+| `POST /api/tenancies/{id}/members/{memberId}/leave` | `{ leftOn? }`: tự rời, người quản lý cho rời hoặc hủy lời mời. Người đại diện phải chuyển quyền trước khi rời |
+| `POST /api/tenancies/{id}/end` | `{ endDate? }`: chủ trọ kết thúc lượt thuê của phòng, người đại diện kết thúc phòng tự quản. Mọi thành viên rời phòng, phòng chuyển Còn trống, dữ liệu vẫn xem được |
+
+Quy tắc: số người đang ở không vượt số người ở tối đa của phòng (lời mời đang chờ cũng giữ chỗ); một người chỉ đang ở một lượt
+thuê (409 `ALREADY_IN_TENANCY`); người có tài khoản vào đầu tiên tự làm người đại diện nếu chưa có ai; chỉ số điện nước đầu kỳ lưu
+khi tạo lượt thuê. Không tự gộp thành viên tạm theo số điện thoại vì số điện thoại chưa được xác minh (BR-51).
+
+Chưa làm: kiểm tra số dư chia tiền trước khi rời phòng (BR-67), làm cùng FR-SPL; hóa đơn và chi tiêu chung ở "Phòng của tôi" làm
+cùng FR-INV, FR-SPL.
 
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
 
