@@ -1,6 +1,9 @@
 namespace RoomMate.Domain.DTO.ResponseModel;
 
-/// <summary>Thẻ phòng trong kết quả tìm kiếm, tin đã lưu, lịch sử xem. IsFeatured: đang được đẩy tin (nhãn "Nổi bật").</summary>
+/// <summary>
+/// Thẻ phòng trong kết quả tìm kiếm, tin đã lưu, lịch sử xem. IsFeatured: đang được đẩy tin (nhãn "Nổi bật").
+/// Campus: khoảng cách và thời gian đi tới cơ sở trường đang lọc (null nếu không lọc theo trường).
+/// </summary>
 public record RoomCardResponse(
     Guid Id,
     string Title,
@@ -21,7 +24,11 @@ public record RoomCardResponse(
     decimal RatingAverage,
     int RatingCount,
     bool IsFeatured,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    CampusTravelResponse? Campus = null);
+
+/// <summary>FR-SRCH-06: một pin trên bản đồ = một dãy trọ có phòng khớp bộ lọc, hiển thị giá thấp nhất. Client tự gom cụm khi thu nhỏ.</summary>
+public record MapPinResponse(Guid PropertyId, string PropertyName, double Latitude, double Longitude, long MinRent, int RoomCount, bool HasFeatured);
 
 /// <summary>Bảng giá và điều kiện của dãy trọ, áp dụng cho mọi phòng (BR-16).</summary>
 public record PublicPropertyResponse(

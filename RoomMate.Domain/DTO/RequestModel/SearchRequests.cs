@@ -1,8 +1,10 @@
 namespace RoomMate.Domain.DTO.RequestModel;
 
 /// <summary>
-/// FR-SRCH-01, 02, 04, 05: tìm phòng (query string). Sort: newest (mặc định), price_asc, price_desc, rating.
+/// FR-SRCH-01 đến 06: tìm phòng (query string). Sort: newest (mặc định), price_asc, price_desc, rating, nearest (cần CampusId).
 /// AmenityIds: phòng phải có đủ mọi tiện ích đã chọn.
+/// Cơ sở trường (FR-SRCH-03): CampusId kèm RadiusKm (1, 2, 3, 5, 10) hoặc MaxMinutes (10, 15, 20, 30) + TravelMode (walk, bike, motorbike).
+/// Vùng bản đồ (FR-SRCH-06, nút "Tìm trong khu vực này"): North, South, East, West (độ), gửi đủ cả bốn.
 /// </summary>
 public class RoomSearchRequest
 {
@@ -37,6 +39,22 @@ public class RoomSearchRequest
     public bool? NotSharedWithLandlord { get; set; }
 
     public bool? AllowPets { get; set; }
+
+    public Guid? CampusId { get; set; }
+
+    public int? RadiusKm { get; set; }
+
+    public int? MaxMinutes { get; set; }
+
+    public string? TravelMode { get; set; }
+
+    public double? North { get; set; }
+
+    public double? South { get; set; }
+
+    public double? East { get; set; }
+
+    public double? West { get; set; }
 
     public string? Sort { get; set; }
 
