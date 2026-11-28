@@ -9,23 +9,8 @@ using RoomMate.Tests.Infrastructure;
 namespace RoomMate.Tests;
 
 /// <summary>Kiểm thử luồng đăng ký + OTP qua HTTP thật (FR-AUTH-01, BR-01 đến BR-05, BR-08, BR-09).</summary>
-public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
+public sealed class AuthRegistrationTests(ApiFactory api) : ApiTestBase(api)
 {
-    private const string GoodPassword = "Phongtro@2026";
-    private readonly ApiFactory _api;
-    private readonly HttpClient _client;
-
-    public AuthRegistrationTests(ApiFactory api)
-    {
-        _api = api;
-        _client = api.CreateClient();
-
-        // Chặn chắc chắn: test chỉ được chạy trên database test riêng, không bao giờ trên Supabase.
-        using var scope = api.Services.CreateScope();
-        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetDbConnection().Database;
-        Assert.Equal(ApiFactory.TestDatabase, database);
-    }
-
     // ---------- Đăng ký hợp lệ ----------
 
     [Fact]
@@ -38,28 +23,28 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
         var body = await Json(res);
         Assert.Equal(email, body.GetProperty("email").GetString());
         Assert.Equal(4, body.GetProperty("sendsRemaining").GetInt32());
-        Assert.Equal(TimeSpan.FromSeconds(60), body.GetProperty("expiresAt").GetDateTime() - _api.Time.GetUtcNow().UtcDateTime);
+        Assert.Equal(TimeSpan.FromSeconds(60), body.GetProperty("expiresAt").GetDateTime() - Api.Time.GetUtcNow().UtcDateTime);
 
-        Assert.False(await _api.ScalarAsync<bool>("select is_verified from users where email = @e", ("e", email)));
-        Assert.Equal("Nguyễn Văn An", await _api.ScalarAsync<string>("select full_name from users where email = @e", ("e", email)));
-        Assert.Equal("Tenant", await _api.ScalarAsync<string>("select role from users where email = @e", ("e", email)));
-        Assert.StartsWith("AQAAAA", await _api.ScalarAsync<string>("select password_hash from users where email = @e", ("e", email)));
+        Assert.False(await Api.ScalarAsync<bool>("select is_verified from users where email = @e", ("e", email)));
+        Assert.Equal("Nguyễn Văn An", await Api.ScalarAsync<string>("select full_name from users where email = @e", ("e", email)));
+        Assert.Equal("Tenant", await Api.ScalarAsync<string>("select role from users where email = @e", ("e", email)));
+        Assert.StartsWith("AQAAAA", await Api.ScalarAsync<string>("select password_hash from users where email = @e", ("e", email)));
 
-        var code = _api.Emails.LastCodeFor(email);
+        var code = Api.Emails.LastCodeFor(email);
         Assert.Matches(@"^\d{6}$", code);
-        var stored = await _api.OtpStore.GetAsync("Register", email);
+        var stored = await Api.OtpStore.GetAsync("Register", email);
         Assert.NotNull(stored);
         Assert.Equal(code, stored.Code);
         Assert.Equal(0, stored.FailedAttempts);
-        Assert.Null(await _api.ScalarAsync<string>("select to_regclass('public.otp_codes')::text"));
+        Assert.Null(await Api.ScalarAsync<string>("select to_regclass('public.otp_codes')::text"));
 
-        var mail = _api.Emails.LastTo(email);
+        var mail = Api.Emails.LastTo(email);
         Assert.Equal($"{code} is your RoomMate verification code", mail.Subject);
         Assert.Contains($">{code}</td>", mail.HtmlBody);
         Assert.Contains("This code expires in <strong style=\"color:#111827;\">1 minute</strong>", mail.HtmlBody);
         Assert.Contains("This code expires in 1 minute.", mail.TextBody);
         Assert.Contains(email, mail.HtmlBody);
-        Assert.Equal(1L, await _api.ScalarAsync<long>("select count(*) from external_logs where provider = 'Smtp' and success and user_id = (select id from users where email = @e)", ("e", email)));
+        Assert.Equal(1L, await Api.ScalarAsync<long>("select count(*) from external_logs where provider = 'Smtp' and success and user_id = (select id from users where email = @e)", ("e", email)));
     }
 
     [Fact]
@@ -69,8 +54,8 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
         var res = await Register(new { role = "landlord", email, password = GoodPassword, fullName = "Chủ trọ", phone = "090 123.4567", acceptTerms = true });
 
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
-        Assert.Equal("+84901234567", await _api.ScalarAsync<string>("select phone from users where email = @e", ("e", email)));
-        Assert.Equal("Landlord", await _api.ScalarAsync<string>("select role from users where email = @e", ("e", email)));
+        Assert.Equal("+84901234567", await Api.ScalarAsync<string>("select phone from users where email = @e", ("e", email)));
+        Assert.Equal("Landlord", await Api.ScalarAsync<string>("select role from users where email = @e", ("e", email)));
     }
 
     [Fact]
@@ -79,7 +64,7 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
         var email = NewEmail();
         await Register(new { role = "Tenant", email, password = GoodPassword, fullName = "<b>Hacker</b>", language = "Vi", acceptTerms = true });
 
-        var mail = _api.Emails.LastTo(email);
+        var mail = Api.Emails.LastTo(email);
         Assert.EndsWith("is your RoomMate verification code", mail.Subject);
         Assert.Contains("Verify your email address", mail.HtmlBody);
         Assert.Contains("&lt;b&gt;Hacker&lt;/b&gt;", mail.HtmlBody);
@@ -132,22 +117,22 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
         var email = NewEmail();
         await Register(Tenant(email));
 
-        var res = await Verify(email, _api.Emails.LastCodeFor(email));
+        var res = await Verify(email, Api.Emails.LastCodeFor(email));
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var body = await Json(res);
         Assert.Equal("Your email has been verified. Welcome to RoomMate!", body.GetProperty("message").GetString());
         Assert.Equal(3, body.GetProperty("accessToken").GetString()!.Split('.').Length);
         Assert.True(body.GetProperty("user").GetProperty("isVerified").GetBoolean());
-        Assert.Equal(TimeSpan.FromMinutes(15), body.GetProperty("accessTokenExpiresAt").GetDateTime() - _api.Time.GetUtcNow().UtcDateTime);
-        Assert.Equal(TimeSpan.FromDays(30), body.GetProperty("refreshTokenExpiresAt").GetDateTime() - _api.Time.GetUtcNow().UtcDateTime);
+        Assert.Equal(TimeSpan.FromMinutes(15), body.GetProperty("accessTokenExpiresAt").GetDateTime() - Api.Time.GetUtcNow().UtcDateTime);
+        Assert.Equal(TimeSpan.FromDays(30), body.GetProperty("refreshTokenExpiresAt").GetDateTime() - Api.Time.GetUtcNow().UtcDateTime);
 
-        Assert.True(await _api.ScalarAsync<bool>("select is_verified from users where email = @e", ("e", email)));
-        var storedRefresh = await _api.ScalarAsync<string>("select token_hash from refresh_tokens where user_id = (select id from users where email = @e)", ("e", email));
+        Assert.True(await Api.ScalarAsync<bool>("select is_verified from users where email = @e", ("e", email)));
+        var storedRefresh = await Api.ScalarAsync<string>("select token_hash from refresh_tokens where user_id = (select id from users where email = @e)", ("e", email));
         Assert.NotEqual(body.GetProperty("refreshToken").GetString(), storedRefresh);
-        Assert.Null(await _api.OtpStore.GetAsync("Register", email));
+        Assert.Null(await Api.OtpStore.GetAsync("Register", email));
 
-        var again = await Verify(email, _api.Emails.LastCodeFor(email));
+        var again = await Verify(email, Api.Emails.LastCodeFor(email));
         await AssertError(again, HttpStatusCode.Conflict, "EMAIL_ALREADY_VERIFIED");
     }
 
@@ -156,7 +141,7 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
     {
         var email = NewEmail();
         await Register(Tenant(email));
-        await Verify(email, _api.Emails.LastCodeFor(email));
+        await Verify(email, Api.Emails.LastCodeFor(email));
 
         var res = await Register(Tenant(email.ToUpperInvariant()));
 
@@ -168,7 +153,7 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
     {
         var first = NewEmail();
         await Register(new { role = "Landlord", email = first, password = GoodPassword, fullName = "A", phone = "0912345678", acceptTerms = true });
-        await Verify(first, _api.Emails.LastCodeFor(first));
+        await Verify(first, Api.Emails.LastCodeFor(first));
 
         var res = await Register(new { role = "Tenant", email = NewEmail(), password = GoodPassword, fullName = "B", phone = "+84912345678", acceptTerms = true });
 
@@ -180,7 +165,7 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
     {
         var email = NewEmail();
         await Register(Tenant(email));
-        var code = _api.Emails.LastCodeFor(email);
+        var code = Api.Emails.LastCodeFor(email);
         var wrong = code == "000000" ? "111111" : "000000";
 
         for (var left = 4; left >= 1; left--)
@@ -200,15 +185,15 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
     {
         var email = NewEmail();
         await Register(Tenant(email));
-        var firstCode = _api.Emails.LastCodeFor(email);
+        var firstCode = Api.Emails.LastCodeFor(email);
 
-        _api.Time.Advance(TimeSpan.FromSeconds(61));
+        Api.Time.Advance(TimeSpan.FromSeconds(61));
         await AssertError(await Verify(email, firstCode), HttpStatusCode.BadRequest, "OTP_EXPIRED");
 
         var resend = await Resend(email);
         Assert.Equal(HttpStatusCode.OK, resend.StatusCode);
         Assert.Equal(3, (await Json(resend)).GetProperty("sendsRemaining").GetInt32());
-        var secondCode = _api.Emails.LastCodeFor(email);
+        var secondCode = Api.Emails.LastCodeFor(email);
 
         if (secondCode != firstCode)
             await AssertError(await Verify(email, firstCode), HttpStatusCode.BadRequest, "OTP_INCORRECT");
@@ -233,14 +218,14 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
     {
         var email = NewEmail();
         await Register(Tenant(email));
-        _api.Time.Advance(TimeSpan.FromSeconds(20));
+        Api.Time.Advance(TimeSpan.FromSeconds(20));
 
         var res = await Resend(email);
 
         var body = await AssertError(res, HttpStatusCode.TooManyRequests, "OTP_RESEND_TOO_SOON");
         Assert.Equal(40, body.GetProperty("retryAfterSeconds").GetInt32());
         Assert.Equal("40", res.Headers.RetryAfter?.ToString());
-        Assert.Equal(1, _api.Emails.CountTo(email));
+        Assert.Equal(1, Api.Emails.CountTo(email));
     }
 
     [Fact]
@@ -250,27 +235,27 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
         await Register(Tenant(email));
         for (var i = 0; i < 4; i++)
         {
-            _api.Time.Advance(TimeSpan.FromSeconds(61));
+            Api.Time.Advance(TimeSpan.FromSeconds(61));
             Assert.Equal(HttpStatusCode.OK, (await Resend(email)).StatusCode);
         }
 
-        Assert.Equal(5, _api.Emails.CountTo(email));
-        _api.Time.Advance(TimeSpan.FromSeconds(61));
+        Assert.Equal(5, Api.Emails.CountTo(email));
+        Api.Time.Advance(TimeSpan.FromSeconds(61));
         var sixth = await Resend(email);
 
         var body = await AssertError(sixth, HttpStatusCode.TooManyRequests, "EMAIL_LOCKED");
         Assert.Equal(24 * 3600, body.GetProperty("retryAfterSeconds").GetInt32());
-        Assert.Equal(0L, await _api.ScalarAsync<long>("select count(*) from users where email = @e", ("e", email)));
+        Assert.Equal(0L, await Api.ScalarAsync<long>("select count(*) from users where email = @e", ("e", email)));
         // Redis lưu thời điểm theo mili giây.
-        Assert.Equal(_api.Time.GetUtcNow().UtcDateTime.AddHours(24), (await _api.OtpStore.GetLockedUntilAsync("Register", email))!.Value, TimeSpan.FromMilliseconds(1));
-        Assert.Null(await _api.OtpStore.GetAsync("Register", email));
+        Assert.Equal(Api.Time.GetUtcNow().UtcDateTime.AddHours(24), (await Api.OtpStore.GetLockedUntilAsync("Register", email))!.Value, TimeSpan.FromMilliseconds(1));
+        Assert.Null(await Api.OtpStore.GetAsync("Register", email));
 
         // Trong 24 giờ không đăng ký lại được bằng email này.
-        _api.Time.Advance(TimeSpan.FromHours(23));
+        Api.Time.Advance(TimeSpan.FromHours(23));
         await AssertError(await Register(Tenant(email)), HttpStatusCode.TooManyRequests, "EMAIL_LOCKED");
 
         // Sau 24 giờ đăng ký lại được.
-        _api.Time.Advance(TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1));
+        Api.Time.Advance(TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1));
         Assert.Equal(HttpStatusCode.Created, (await Register(Tenant(email))).StatusCode);
     }
 
@@ -281,16 +266,16 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
         await Register(Tenant(email));
         for (var i = 0; i < 4; i++)
         {
-            _api.Time.Advance(TimeSpan.FromSeconds(61));
+            Api.Time.Advance(TimeSpan.FromSeconds(61));
             await Resend(email);
         }
 
-        var wrong = _api.Emails.LastCodeFor(email) == "000000" ? "111111" : "000000";
+        var wrong = Api.Emails.LastCodeFor(email) == "000000" ? "111111" : "000000";
         for (var i = 0; i < 4; i++) await Verify(email, wrong);
         var last = await Verify(email, wrong);
 
         await AssertError(last, HttpStatusCode.TooManyRequests, "EMAIL_LOCKED");
-        Assert.Equal(0L, await _api.ScalarAsync<long>("select count(*) from users where email = @e", ("e", email)));
+        Assert.Equal(0L, await Api.ScalarAsync<long>("select count(*) from users where email = @e", ("e", email)));
     }
 
     [Fact]
@@ -309,17 +294,17 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
     {
         var email = NewEmail();
         await Register(new { role = "Tenant", email, password = GoodPassword, fullName = "Old Name", acceptTerms = true });
-        var oldCode = _api.Emails.LastCodeFor(email);
-        _api.Time.Advance(TimeSpan.FromSeconds(61));
+        var oldCode = Api.Emails.LastCodeFor(email);
+        Api.Time.Advance(TimeSpan.FromSeconds(61));
 
         var res = await Register(new { role = "Landlord", email, password = GoodPassword, fullName = "New Name", phone = "0371234567", acceptTerms = true });
 
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
         Assert.Equal(3, (await Json(res)).GetProperty("sendsRemaining").GetInt32());
-        Assert.Equal(1L, await _api.ScalarAsync<long>("select count(*) from users where email = @e", ("e", email)));
-        Assert.Equal("New Name", await _api.ScalarAsync<string>("select full_name from users where email = @e", ("e", email)));
-        Assert.Equal("Landlord", await _api.ScalarAsync<string>("select role from users where email = @e", ("e", email)));
-        var newCode = _api.Emails.LastCodeFor(email);
+        Assert.Equal(1L, await Api.ScalarAsync<long>("select count(*) from users where email = @e", ("e", email)));
+        Assert.Equal("New Name", await Api.ScalarAsync<string>("select full_name from users where email = @e", ("e", email)));
+        Assert.Equal("Landlord", await Api.ScalarAsync<string>("select role from users where email = @e", ("e", email)));
+        var newCode = Api.Emails.LastCodeFor(email);
         if (newCode != oldCode)
             await AssertError(await Verify(email, oldCode), HttpStatusCode.BadRequest, "OTP_INCORRECT");
     }
@@ -328,14 +313,14 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
     public async Task Email_send_failure_returns_503_and_does_not_count_as_a_send()
     {
         var email = NewEmail();
-        _api.Emails.FailNext = true;
+        Api.Emails.FailNext = true;
 
         var res = await Register(Tenant(email));
 
         await AssertError(res, HttpStatusCode.ServiceUnavailable, "EMAIL_SEND_FAILED");
-        Assert.Null(await _api.OtpStore.GetAsync("Register", email));
-        Assert.Equal(0, await _api.OtpStore.CountSendsAsync("Register", email, _api.Time.GetUtcNow().UtcDateTime.AddHours(-24)));
-        Assert.Equal(1L, await _api.ScalarAsync<long>("select count(*) from external_logs where provider = 'Smtp' and not success and user_id = (select id from users where email = @e)", ("e", email)));
+        Assert.Null(await Api.OtpStore.GetAsync("Register", email));
+        Assert.Equal(0, await Api.OtpStore.CountSendsAsync("Register", email, Api.Time.GetUtcNow().UtcDateTime.AddHours(-24)));
+        Assert.Equal(1L, await Api.ScalarAsync<long>("select count(*) from external_logs where provider = 'Smtp' and not success and user_id = (select id from users where email = @e)", ("e", email)));
 
         // Gửi lại được ngay vì lần lỗi không tính.
         var resend = await Resend(email);
@@ -348,13 +333,13 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
     {
         var email = NewEmail();
         await Register(Tenant(email));
-        await Verify(email, _api.Emails.LastCodeFor(email));
-        var now = _api.Time.GetUtcNow().UtcDateTime;
-        await _api.ExecuteAsync("update users set deleted_at = @d where email = @e", ("d", now), ("e", email));
+        await Verify(email, Api.Emails.LastCodeFor(email));
+        var now = Api.Time.GetUtcNow().UtcDateTime;
+        await Api.ExecuteAsync("update users set deleted_at = @d where email = @e", ("d", now), ("e", email));
 
         await AssertError(await Register(Tenant(email)), HttpStatusCode.Conflict, "ACCOUNT_RECENTLY_DELETED");
 
-        _api.Time.Advance(TimeSpan.FromHours(24) + TimeSpan.FromSeconds(1));
+        Api.Time.Advance(TimeSpan.FromHours(24) + TimeSpan.FromSeconds(1));
         Assert.Equal(HttpStatusCode.Created, (await Register(Tenant(email))).StatusCode);
     }
 
@@ -363,7 +348,7 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
     {
         var email = NewEmail();
         await Register(Tenant(email));
-        var code = _api.Emails.LastCodeFor(email);
+        var code = Api.Emails.LastCodeFor(email);
         var guesses = Enumerable.Range(0, 30).Select(i => ((int.Parse(code) + 1 + i) % 1_000_000).ToString("D6"));
 
         var results = await Task.WhenAll(guesses.Select(g => Verify(email, g)));
@@ -374,39 +359,5 @@ public sealed class AuthRegistrationTests : IClassFixture<ApiFactory>
         Assert.Equal(5, bodies.Count(b => b.GetProperty("message").GetString()!.StartsWith("Incorrect verification code")));
         // Mã đúng cũng không dùng được nữa.
         await AssertError(await Verify(email, code), HttpStatusCode.BadRequest, "OTP_ATTEMPTS_EXCEEDED");
-    }
-
-    // ---------- Helpers ----------
-
-    private static object Tenant(string email) =>
-        new { role = "Tenant", email, password = GoodPassword, fullName = "Test User", acceptTerms = true };
-
-    private static string NewEmail() => $"user.{Guid.NewGuid():N}"[..20] + "@example.com";
-
-    private static string NewIp() => $"10.{Random.Shared.Next(256)}.{Random.Shared.Next(256)}.{Random.Shared.Next(1, 255)}";
-
-    private Task<HttpResponseMessage> Register(object body, string? ip = null) => Post("/api/auth/register", body, ip ?? NewIp());
-
-    private Task<HttpResponseMessage> Resend(string email) => Post("/api/auth/register/resend-otp", new { email }, NewIp());
-
-    private Task<HttpResponseMessage> Verify(string email, string code) => Post("/api/auth/register/verify-otp", new { email, code }, NewIp());
-
-    private Task<HttpResponseMessage> Post(string url, object body, string ip)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
-        request.Headers.Add("X-Test-Client-IP", ip);
-        return _client.SendAsync(request);
-    }
-
-    private static async Task<JsonElement> Json(HttpResponseMessage res) =>
-        JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
-
-    private static async Task<JsonElement> AssertError(HttpResponseMessage res, HttpStatusCode status, string code)
-    {
-        var body = await Json(res);
-        Assert.True(res.StatusCode == status, $"Expected {(int)status} {code}, got {(int)res.StatusCode}: {body}");
-        Assert.Equal(code, body.GetProperty("code").GetString());
-        Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("message").GetString()));
-        return body;
     }
 }
