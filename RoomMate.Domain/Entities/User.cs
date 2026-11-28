@@ -106,8 +106,6 @@ public partial class User
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
-    public virtual ICollection<OtpCode> OtpCodes { get; set; } = new List<OtpCode>();
-
     public virtual ICollection<Property> Properties { get; set; } = new List<Property>();
 
     public virtual ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();

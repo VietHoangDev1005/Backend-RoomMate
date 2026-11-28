@@ -42,8 +42,6 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
-    public virtual DbSet<OtpCode> OtpCodes { get; set; }
-
     public virtual DbSet<PaymentWebhookLog> PaymentWebhookLogs { get; set; }
 
     public virtual DbSet<Property> Properties { get; set; }
@@ -781,52 +779,6 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.User).WithMany(p => p.Notifications)
                 .HasForeignKey(d => d.UserId)
                 .HasConstraintName("notifications_user_id_fkey");
-        });
-
-        modelBuilder.Entity<OtpCode>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("otp_codes_pkey");
-
-            entity.ToTable("otp_codes", tb => tb.HasComment("Mỗi dòng là một lần gửi OTP qua email. Mã 6 số, lưu dạng băm, hiệu lực 1 phút; chỉ mã mới nhất có hiệu lực. Gửi lại cách nhau tối thiểu 60 giây."));
-
-            entity.HasIndex(e => new { e.Email, e.Purpose, e.CreatedAt }, "ix_otp_codes_email");
-
-            entity.HasIndex(e => new { e.RequestIp, e.CreatedAt }, "ix_otp_codes_request_ip");
-
-            entity.Property(e => e.Id)
-                .HasDefaultValueSql("uuidv7()")
-                .HasColumnName("id");
-            entity.Property(e => e.CodeHash)
-                .HasMaxLength(256)
-                .HasColumnName("code_hash");
-            entity.Property(e => e.ConsumedAt).HasColumnName("consumed_at");
-            entity.Property(e => e.CreatedAt)
-                .HasDefaultValueSql("now()")
-                .HasColumnName("created_at");
-            entity.Property(e => e.Email)
-                .HasColumnType("citext")
-                .HasColumnName("email");
-            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
-            entity.Property(e => e.FailedAttempts)
-                .HasComment("Nhập sai mã này 5 lần thì mã hết hiệu lực, phải gửi lại.")
-                .HasColumnName("failed_attempts");
-            entity.Property(e => e.LockedAt)
-                .HasComment("Gửi 5 lần mà chưa xác minh: email bị khóa gửi OTP 24 giờ tính từ mốc này (đăng ký: bản ghi chưa xác minh bị xóa). Job dọn OTP xóa dòng có coalesce(locked_at, created_at) quá 24 giờ.")
-                .HasColumnName("locked_at");
-            entity.Property(e => e.Purpose)
-                .HasMaxLength(16)
-                .HasColumnName("purpose");
-            entity.Property(e => e.RequestIp)
-                .HasMaxLength(45)
-                .HasColumnName("request_ip");
-            entity.Property(e => e.UserId)
-                .HasComment("SET NULL khi tài khoản bị xóa: dòng OTP phải còn để đếm số lần gửi và giữ mốc khóa 24 giờ.")
-                .HasColumnName("user_id");
-
-            entity.HasOne(d => d.User).WithMany(p => p.OtpCodes)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("otp_codes_user_id_fkey");
         });
 
         modelBuilder.Entity<PaymentWebhookLog>(entity =>
