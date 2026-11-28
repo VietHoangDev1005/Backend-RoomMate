@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<ICatalogRepository, CatalogRepository>();
         services.AddScoped<IListingRepository, ListingRepository>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+        services.AddScoped<IRoomSearchRepository, RoomSearchRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IExternalLogRepository, ExternalLogRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
