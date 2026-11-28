@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using RoomMate.Application;
+using RoomMate.Application.RepositoryInterfaces;
 using RoomMate.Application.ServiceInterfaces;
 using RoomMate.Domain.Entities;
 using RoomMate.Domain.Enums;
@@ -40,6 +41,14 @@ builder.Services.Configure<WardSyncSettings>(config.GetSection("WardSync"));
 
 // ---------- Gemini (FR-AI). Thiếu key thì API vẫn chạy: các nút AI chuyển sang cách làm thường (BR-73) ----------
 builder.Services.Configure<GeminiSettings>(config.GetSection("Gemini"));
+// NFR-12: dashboard đọc hạn mức từ đúng khóa cấu hình của từng dịch vụ.
+builder.Services.Configure<QuotaSettings>(q =>
+{
+    q.Gemini = config.GetValue("Gemini:ProviderDailyRequestLimit", q.Gemini);
+    q.OpenRouteService = config.GetValue("OpenRouteService:DailyRequestLimit", q.OpenRouteService);
+    q.Smtp = config.GetValue("SmtpSettings:DailySendLimit", q.Smtp);
+    q.WarningPercent = config.GetValue("Gemini:QuotaWarningPercent", q.WarningPercent);
+});
 if (!(config.GetSection("Gemini").Get<GeminiSettings>() ?? new GeminiSettings()).IsConfigured)
     Console.WriteLine("[WARN] Gemini:ApiKey chưa được cấu hình: các tính năng AI sẽ dùng cách làm thường.");
 
@@ -92,6 +101,15 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs")) context.Token = token;
                 return Task.CompletedTask;
             },
+            // Staff bị khóa mất quyền quản trị ngay, không đợi access token hết hạn. Chỉ kiểm tra Staff (ít request) để không
+            // thêm truy vấn cho mọi request của người dùng thường; dịch vụ của người dùng thường tự kiểm tra trạng thái khóa.
+            OnTokenValidated = async context =>
+            {
+                if (context.Principal?.IsInRole(UserRole.Staff) != true) return;
+                var users = context.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
+                var id = Guid.Parse(context.Principal.FindFirst("sub")!.Value);
+                if (await users.GetByIdAsync(id, context.HttpContext.RequestAborted) is not { Status: UserStatus.Active }) context.Fail("Account locked.");
+            },
             OnChallenge = async context =>
             {
                 context.HandleResponse();
@@ -114,6 +132,7 @@ builder.Services.AddSingleton<PresenceTracker>();
 builder.Services.AddSingleton<IRealtimePublisher, SignalRRealtimePublisher>();
 
 // ---------- Job nền (BackgroundService, không dùng Hangfire) ----------
+builder.Services.AddSingleton<JobMonitor>();
 builder.Services.AddSingleton<UnverifiedAccountCleanupJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UnverifiedAccountCleanupJob>());
 builder.Services.AddSingleton<ListingMaintenanceJob>();

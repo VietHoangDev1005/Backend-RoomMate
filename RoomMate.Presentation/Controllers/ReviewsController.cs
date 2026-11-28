@@ -38,15 +38,15 @@ public sealed class ReviewsController(IReviewService reviews) : ControllerBase
     public async Task<IActionResult> Reply(Guid id, ReviewReplyRequest request, CancellationToken ct) =>
         Ok(await reviews.ReplyAsync(UserId(), id, request, ct));
 
-    /// <summary>Admin ẩn đánh giá vi phạm: { reason }.</summary>
+    /// <summary>Admin hoặc Staff ẩn đánh giá vi phạm: { reason }.</summary>
     [HttpPost("api/admin/reviews/{id:guid}/hide")]
-    [Authorize(Roles = UserRole.Admin)]
+    [Authorize(Roles = UserRole.AdminOrStaff)]
     [ProducesResponseType<ReviewResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Hide(Guid id, HideReviewRequest request, CancellationToken ct) =>
         Ok(await reviews.SetHiddenAsync(UserId(), id, true, request.Reason, ct));
 
     [HttpPost("api/admin/reviews/{id:guid}/show")]
-    [Authorize(Roles = UserRole.Admin)]
+    [Authorize(Roles = UserRole.AdminOrStaff)]
     [ProducesResponseType<ReviewResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Show(Guid id, CancellationToken ct) => Ok(await reviews.SetHiddenAsync(UserId(), id, false, null, ct));
 
