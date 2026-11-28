@@ -692,7 +692,7 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("meter_readings", tb => tb.HasComment("Chỉ số đồng hồ theo kỳ - BR-54. Chỉ số người thuê gửi (PendingConfirmation) chỉ dùng sau khi chủ trọ xác nhận."));
 
-            entity.HasIndex(e => e.TenancyId, "ux_meter_readings_initial")
+            entity.HasIndex(e => new { e.TenancyId, e.IsInitial }, "ux_meter_readings_initial")
                 .IsUnique()
                 .HasFilter("is_initial");
 
@@ -740,8 +740,8 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("meter_readings_submitted_by_id_fkey");
 
-            entity.HasOne(d => d.Tenancy).WithOne(p => p.MeterReading)
-                .HasForeignKey<MeterReading>(d => d.TenancyId)
+            entity.HasOne(d => d.Tenancy).WithMany(p => p.MeterReadings)
+                .HasForeignKey(d => d.TenancyId)
                 .HasConstraintName("meter_readings_tenancy_id_fkey");
         });
 
@@ -1302,7 +1302,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.TenancyId, e.ExpenseDate }, "ix_shared_expenses_tenancy");
 
-            entity.HasIndex(e => e.InvoiceId, "ux_shared_expenses_one_per_invoice")
+            entity.HasIndex(e => new { e.InvoiceId, e.Kind }, "ux_shared_expenses_one_per_invoice")
                 .IsUnique()
                 .HasFilter("((invoice_id IS NOT NULL) AND (deleted_at IS NULL))");
 
@@ -1351,8 +1351,8 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("shared_expenses_created_by_id_fkey");
 
-            entity.HasOne(d => d.Invoice).WithOne(p => p.SharedExpense)
-                .HasForeignKey<SharedExpense>(d => d.InvoiceId)
+            entity.HasOne(d => d.Invoice).WithMany(p => p.SharedExpenses)
+                .HasForeignKey(d => d.InvoiceId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("shared_expenses_invoice_id_fkey");
 
@@ -1379,7 +1379,7 @@ public partial class AppDbContext : DbContext
                 .IsUnique()
                 .HasFilter("(invite_code IS NOT NULL)");
 
-            entity.HasIndex(e => e.RoomId, "ux_tenancies_one_active_per_room")
+            entity.HasIndex(e => new { e.RoomId, e.Status }, "ux_tenancies_one_active_per_room")
                 .IsUnique()
                 .HasFilter("(((status)::text = 'Active'::text) AND (room_id IS NOT NULL))");
 
@@ -1430,8 +1430,8 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancies_landlord_id_fkey");
 
-            entity.HasOne(d => d.Room).WithOne(p => p.Tenancy)
-                .HasForeignKey<Tenancy>(d => d.RoomId)
+            entity.HasOne(d => d.Room).WithMany(p => p.Tenancies)
+                .HasForeignKey(d => d.RoomId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancies_room_id_fkey");
         });
@@ -1446,11 +1446,11 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.TenancyId, "ix_tenancy_members_tenancy_id");
 
-            entity.HasIndex(e => e.UserId, "ux_tenancy_members_one_active_tenancy")
+            entity.HasIndex(e => new { e.UserId, e.Status }, "ux_tenancy_members_one_active_tenancy")
                 .IsUnique()
                 .HasFilter("((user_id IS NOT NULL) AND ((status)::text = 'Active'::text))");
 
-            entity.HasIndex(e => e.TenancyId, "ux_tenancy_members_one_representative")
+            entity.HasIndex(e => new { e.TenancyId, e.IsRepresentative }, "ux_tenancy_members_one_representative")
                 .IsUnique()
                 .HasFilter("(is_representative AND ((status)::text = 'Active'::text))");
 
@@ -1489,12 +1489,12 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancy_members_invited_by_id_fkey");
 
-            entity.HasOne(d => d.Tenancy).WithOne(p => p.TenancyMember)
-                .HasForeignKey<TenancyMember>(d => d.TenancyId)
+            entity.HasOne(d => d.Tenancy).WithMany(p => p.TenancyMembers)
+                .HasForeignKey(d => d.TenancyId)
                 .HasConstraintName("tenancy_members_tenancy_id_fkey");
 
-            entity.HasOne(d => d.User).WithOne(p => p.TenancyMemberUser)
-                .HasForeignKey<TenancyMember>(d => d.UserId)
+            entity.HasOne(d => d.User).WithMany(p => p.TenancyMemberUsers)
+                .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancy_members_user_id_fkey");
         });

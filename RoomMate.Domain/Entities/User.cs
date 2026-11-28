@@ -128,7 +128,7 @@ public partial class User
 
     public virtual ICollection<TenancyMember> TenancyMemberInvitedBies { get; set; } = new List<TenancyMember>();
 
-    public virtual TenancyMember? TenancyMemberUser { get; set; }
+    public virtual ICollection<TenancyMember> TenancyMemberUsers { get; set; } = new List<TenancyMember>();
 
     public virtual ICollection<UserBlock> UserBlockBlockeds { get; set; } = new List<UserBlock>();
 

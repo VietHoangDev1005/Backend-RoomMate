@@ -53,7 +53,7 @@ public partial class Tenancy
 
     public virtual User? Landlord { get; set; }
 
-    public virtual MeterReading? MeterReading { get; set; }
+    public virtual ICollection<MeterReading> MeterReadings { get; set; } = new List<MeterReading>();
 
     public virtual Room? Room { get; set; }
 
@@ -61,5 +61,5 @@ public partial class Tenancy
 
     public virtual ICollection<SharedExpense> SharedExpenses { get; set; } = new List<SharedExpense>();
 
-    public virtual TenancyMember? TenancyMember { get; set; }
+    public virtual ICollection<TenancyMember> TenancyMembers { get; set; } = new List<TenancyMember>();
 }

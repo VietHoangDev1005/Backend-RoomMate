@@ -10,6 +10,8 @@
 --     và trong RoomMate.Domain/Enums (phải sửa cả hai nơi khi thêm giá trị).
 --   - Xóa mềm (deleted_at): users, properties, rooms, shared_expenses.
 --   - updated_at do trigger set_updated_at tự gán.
+-- Unique index có điều kiện luôn gồm từ 2 cột trở lên (cột thứ hai đã cố định trong điều kiện lọc), để EF scaffold
+-- không hiểu nhầm khóa ngoại thành quan hệ 1-1 (xem database/changes/002_composite_unique_indexes.sql).
 -- 30 bảng, 8 nhóm. OTP không lưu trong database mà trên Redis (BR-03, BR-04).
 -- =====================================================================
 
@@ -531,7 +533,7 @@ CREATE TABLE tenancies (
 COMMENT ON TABLE tenancies IS 'Lượt thuê. room_id null = phòng tự quản (BR-59). Tiền thuê, tiền cọc chép từ phòng lúc tạo (BR-52). Chuyển sang Ended thì trigger tự cho mọi thành viên rời phòng.';
 COMMENT ON COLUMN tenancies.invite_code IS 'Mã mời 6 ký tự, hiệu lực 48 giờ - BR-51.';
 -- BR-50: một phòng tối đa một lượt thuê đang hoạt động.
-CREATE UNIQUE INDEX ux_tenancies_one_active_per_room ON tenancies (room_id) WHERE status = 'Active' AND room_id IS NOT NULL;
+CREATE UNIQUE INDEX ux_tenancies_one_active_per_room ON tenancies (room_id, status) WHERE status = 'Active' AND room_id IS NOT NULL;
 CREATE UNIQUE INDEX ux_tenancies_invite_code ON tenancies (invite_code) WHERE invite_code IS NOT NULL;
 CREATE INDEX ix_tenancies_landlord ON tenancies (landlord_id, status);
 
@@ -562,8 +564,8 @@ CREATE TABLE tenancy_members (
 );
 COMMENT ON TABLE tenancy_members IS 'Thành viên phòng - BR-51. Invited: lời mời bằng email/số điện thoại đang chờ. Active với user_id null: thành viên tạm chưa có tài khoản; gộp tài khoản bằng cách gán user_id (đặt invite_email/invite_phone trên chính dòng đó để mời người ấy).';
 -- BR-51: đúng một người đại diện; một người chỉ đang ở tối đa một lượt thuê.
-CREATE UNIQUE INDEX ux_tenancy_members_one_representative ON tenancy_members (tenancy_id) WHERE is_representative AND status = 'Active';
-CREATE UNIQUE INDEX ux_tenancy_members_one_active_tenancy ON tenancy_members (user_id) WHERE user_id IS NOT NULL AND status = 'Active';
+CREATE UNIQUE INDEX ux_tenancy_members_one_representative ON tenancy_members (tenancy_id, is_representative) WHERE is_representative AND status = 'Active';
+CREATE UNIQUE INDEX ux_tenancy_members_one_active_tenancy ON tenancy_members (user_id, status) WHERE user_id IS NOT NULL AND status = 'Active';
 CREATE INDEX ix_tenancy_members_tenancy_id ON tenancy_members (tenancy_id);
 CREATE INDEX ix_tenancy_members_invite_email ON tenancy_members (invite_email) WHERE invite_email IS NOT NULL;
 
@@ -617,7 +619,7 @@ COMMENT ON TABLE meter_readings IS 'Chỉ số đồng hồ theo kỳ - BR-54. C
 COMMENT ON COLUMN meter_readings.period IS 'Ngày đầu tháng của kỳ (YYYY-MM-01). Với chỉ số đầu (is_initial) là tháng bắt đầu thuê.';
 COMMENT ON COLUMN meter_readings.electricity_old_final IS 'Có giá trị khi thay đồng hồ điện trong kỳ. Tiêu thụ = (electricity_old_final - chỉ số kỳ trước) + (electricity_reading - electricity_new_start). Không thay thì = electricity_reading - chỉ số kỳ trước. Nước tính tương tự.';
 CREATE UNIQUE INDEX ux_meter_readings_period ON meter_readings (tenancy_id, period) WHERE NOT is_initial;
-CREATE UNIQUE INDEX ux_meter_readings_initial ON meter_readings (tenancy_id) WHERE is_initial;
+CREATE UNIQUE INDEX ux_meter_readings_initial ON meter_readings (tenancy_id, is_initial) WHERE is_initial;
 
 CREATE TABLE invoices (
     id             uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -745,7 +747,7 @@ CREATE TABLE shared_expenses (
 );
 COMMENT ON TABLE shared_expenses IS 'Expense: chi tiêu chung hoặc chia hóa đơn tiền phòng (BR-60 đến BR-63). Settlement: một thành viên trả nợ cho thành viên khác (BR-65), có đúng một dòng expense_shares là người nhận. Số dư (BR-64) = tổng amount mình là người trả - tổng phần mình chịu, chỉ tính dòng Confirmed chưa xóa. Lịch sử sửa/xóa ghi vào audit_logs (BR-66).';
 -- BR-63: mỗi hóa đơn chỉ được chia một lần.
-CREATE UNIQUE INDEX ux_shared_expenses_one_per_invoice ON shared_expenses (invoice_id) WHERE invoice_id IS NOT NULL AND deleted_at IS NULL;
+CREATE UNIQUE INDEX ux_shared_expenses_one_per_invoice ON shared_expenses (invoice_id, kind) WHERE invoice_id IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX ix_shared_expenses_tenancy ON shared_expenses (tenancy_id, expense_date);
 CREATE INDEX ix_shared_expenses_pending ON shared_expenses (tenancy_id) WHERE status = 'Pending';
 
