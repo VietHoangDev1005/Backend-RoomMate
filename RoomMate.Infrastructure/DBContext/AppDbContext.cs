@@ -75,26 +75,10 @@ public partial class AppDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder
-            .HasPostgresEnum("auth", "aal_level", new[] { "aal1", "aal2", "aal3" })
-            .HasPostgresEnum("auth", "code_challenge_method", new[] { "s256", "plain" })
-            .HasPostgresEnum("auth", "factor_status", new[] { "unverified", "verified" })
-            .HasPostgresEnum("auth", "factor_type", new[] { "totp", "webauthn", "phone", "recovery_code" })
-            .HasPostgresEnum("auth", "oauth_authorization_status", new[] { "pending", "approved", "denied", "expired" })
-            .HasPostgresEnum("auth", "oauth_client_type", new[] { "public", "confidential" })
-            .HasPostgresEnum("auth", "oauth_registration_type", new[] { "dynamic", "manual" })
-            .HasPostgresEnum("auth", "oauth_response_type", new[] { "code" })
-            .HasPostgresEnum("auth", "one_time_token_type", new[] { "confirmation_token", "reauthentication_token", "recovery_token", "email_change_token_new", "email_change_token_current", "phone_change_token" })
-            .HasPostgresEnum("realtime", "action", new[] { "INSERT", "UPDATE", "DELETE", "TRUNCATE", "ERROR" })
-            .HasPostgresEnum("realtime", "equality_op", new[] { "eq", "neq", "lt", "lte", "gt", "gte", "in", "like", "ilike", "is", "match", "imatch", "isdistinct" })
-            .HasPostgresEnum("storage", "buckettype", new[] { "STANDARD", "ANALYTICS", "VECTOR" })
-            .HasPostgresExtension("extensions", "pg_stat_statements")
-            .HasPostgresExtension("extensions", "pgcrypto")
-            .HasPostgresExtension("extensions", "uuid-ossp")
             .HasPostgresExtension("citext")
             .HasPostgresExtension("pg_trgm")
             .HasPostgresExtension("postgis")
-            .HasPostgresExtension("unaccent")
-            .HasPostgresExtension("vault", "supabase_vault");
+            .HasPostgresExtension("unaccent");
 
         modelBuilder.Entity<Amenity>(entity =>
         {
@@ -1621,15 +1605,18 @@ public partial class AppDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("wards_pkey");
 
-            entity.ToTable("wards", tb => tb.HasComment("Xã/phường/đặc khu, kèm tỉnh/thành (địa giới 2 cấp từ 01/07/2025), import từ CSV - FR-ADM-07."));
+            entity.ToTable("wards", tb => tb.HasComment("Xã/phường/đặc khu, kèm tỉnh/thành (địa giới 2 cấp từ 01/07/2025), đồng bộ từ provinces.open-api.vn theo mã của Quyết định 19/2025/QĐ-TTg."));
 
             entity.HasIndex(e => e.ProvinceCode, "ix_wards_province_code");
+
+            entity.HasIndex(e => e.ReplacedById, "ix_wards_replaced_by_id");
 
             entity.HasIndex(e => e.Code, "wards_code_key").IsUnique();
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.Code)
                 .HasMaxLength(10)
+                .HasComment("Mã đơn vị hành chính cấp xã do Nhà nước ban hành; khóa để đồng bộ.")
                 .HasColumnName("code");
             entity.Property(e => e.Kind)
                 .HasMaxLength(16)
@@ -1646,6 +1633,17 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.ProvinceName)
                 .HasMaxLength(100)
                 .HasColumnName("province_name");
+            entity.Property(e => e.ReplacedById)
+                .HasComment("Xã/phường mới tiếp nhận xã/phường đã ngừng; null nếu chưa xác định được (Admin xem log đồng bộ).")
+                .HasColumnName("replaced_by_id");
+            entity.Property(e => e.RetiredAt)
+                .HasComment("Thời điểm xã/phường không còn trong danh mục (bị sáp nhập hoặc giải thể); null = đang dùng.")
+                .HasColumnName("retired_at");
+
+            entity.HasOne(d => d.ReplacedBy).WithMany(p => p.InverseReplacedBy)
+                .HasForeignKey(d => d.ReplacedById)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("wards_replaced_by_id_fkey");
         });
 
         OnModelCreatingPartial(modelBuilder);

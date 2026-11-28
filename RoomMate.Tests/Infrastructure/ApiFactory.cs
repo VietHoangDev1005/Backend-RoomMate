@@ -12,6 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using RoomMate.Application.RepositoryInterfaces;
 using RoomMate.Application.ServiceInterfaces;
+using RoomMate.Domain.Exceptions;
 using StackExchange.Redis;
 
 namespace RoomMate.Tests.Infrastructure;
@@ -30,6 +31,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
 
     public FakeEmailSender Emails { get; } = new();
+
+    public FakeDivisionSource Divisions { get; } = new();
 
     public string ConnectionString { get; private set; } = "";
 
@@ -64,6 +67,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.SetEnvironmentVariable("Jwt__Key", "test-jwt-signing-key-0123456789-0123456789");
         Environment.SetEnvironmentVariable("Jwt__RefreshTokenExpiryDays", "30");
         Environment.SetEnvironmentVariable("Admin__Email", "");
+        // Không gọi provinces.open-api.vn khi chạy test: job đồng bộ tắt, nguồn thay bằng FakeDivisionSource.
+        Environment.SetEnvironmentVariable("WardSync__Enabled", "false");
+        Environment.SetEnvironmentVariable("WardSync__MinWards", "3");
     }
 
     async Task IAsyncLifetime.DisposeAsync()
@@ -87,6 +93,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
+            services.RemoveAll<IAdministrativeDivisionSource>();
+            services.AddSingleton<IAdministrativeDivisionSource>(Divisions);
         });
     }
 
@@ -171,4 +179,25 @@ public sealed class TestClientIpStartupFilter : IStartupFilter
         });
         next(app);
     };
+}
+
+/// <summary>Nguồn danh mục hành chính giả: test tự đặt danh mục và bảng xã cũ sang xã mới.</summary>
+public sealed class FakeDivisionSource : IAdministrativeDivisionSource
+{
+    public DivisionSnapshot Snapshot { get; set; } = new([], [], []);
+
+    /// <summary>(mã cũ, tên cũ) -> các mã xã mới đã đối chiếu.</summary>
+    public Dictionary<(int Code, string Name), List<int>> Successors { get; } = new();
+
+    public bool FailNext { get; set; }
+
+    public Task<DivisionSnapshot> FetchAsync(CancellationToken ct)
+    {
+        if (!FailNext) return Task.FromResult(Snapshot);
+        FailNext = false;
+        throw new AppException(503, "WARD_SOURCE_UNAVAILABLE", "Source is down.");
+    }
+
+    public Task<List<int>> FindVerifiedSuccessorsAsync(int legacyCode, string legacyName, CancellationToken ct) =>
+        Task.FromResult(Successors.GetValueOrDefault((legacyCode, legacyName)) ?? []);
 }

@@ -3,14 +3,20 @@ using RoomMate.Domain.Entities;
 
 namespace RoomMate.Application.RepositoryInterfaces;
 
-/// <summary>Danh mục chỉ đọc: tỉnh, xã/phường, tiện ích.</summary>
+/// <summary>Danh mục: tỉnh, xã/phường (chỉ trả xã/phường đang dùng, trừ khi ghi rõ), tiện ích.</summary>
 public interface ICatalogRepository
 {
     Task<List<ProvinceResponse>> GetProvincesAsync(CancellationToken ct);
 
     Task<List<WardResponse>> GetWardsAsync(string provinceCode, CancellationToken ct);
 
+    /// <summary>Xã/phường theo id, kể cả đã ngừng (bên gọi tự kiểm tra RetiredAt).</summary>
     Task<Ward?> GetWardAsync(int id, CancellationToken ct);
+
+    /// <summary>Mọi xã/phường, kể cả đã ngừng (tracked, để đồng bộ).</summary>
+    Task<List<Ward>> GetAllWardsForSyncAsync(CancellationToken ct);
+
+    void AddWard(Ward ward);
 
     /// <summary>BR-83: tiện ích bị ẩn không xuất hiện trong lựa chọn mới.</summary>
     Task<List<Amenity>> GetVisibleAmenitiesAsync(CancellationToken ct);

@@ -19,6 +19,14 @@ public sealed class CatalogController(ICatalogService catalog) : ControllerBase
     [ProducesResponseType<List<WardResponse>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetWards(string provinceCode, CancellationToken ct) => Ok(await catalog.GetWardsAsync(provinceCode, ct));
 
+    /// <summary>Một xã/phường, kể cả đã bị sáp nhập: cho biết nó nay thuộc xã/phường nào (dùng cho địa chỉ dãy trọ cũ).</summary>
+    [HttpGet("locations/wards/{id:int}")]
+    [ProducesResponseType<WardDetailResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetWard(int id, CancellationToken ct) =>
+        await catalog.GetWardAsync(id, ct) is { } ward
+            ? Ok(ward)
+            : NotFound(new { code = "WARD_NOT_FOUND", message = "Ward not found." });
+
     /// <summary>Tiện ích chưa bị ẩn, theo thứ tự hiển thị.</summary>
     [HttpGet("amenities")]
     [ProducesResponseType<List<AmenityResponse>>(StatusCodes.Status200OK)]

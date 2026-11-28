@@ -17,6 +17,23 @@ public sealed class CatalogService(ICatalogRepository catalog) : ICatalogService
 
     public Task<List<WardResponse>> GetWardsAsync(string provinceCode, CancellationToken ct) => catalog.GetWardsAsync(provinceCode, ct);
 
+    public async Task<WardDetailResponse?> GetWardAsync(int id, CancellationToken ct)
+    {
+        var ward = await catalog.GetWardAsync(id, ct);
+        if (ward is null) return null;
+
+        // Đi theo chuỗi sáp nhập (xã A -> B -> C) tới xã/phường đang dùng; giới hạn số bước để dữ liệu vòng lặp không treo request.
+        var current = ward;
+        for (var step = 0; step < 10 && current is { RetiredAt: not null, ReplacedById: { } next }; step++)
+            current = await catalog.GetWardAsync(next, ct);
+
+        var currentDetail = ward.RetiredAt is not null && current is { RetiredAt: null } && current.Id != ward.Id ? ToDetail(current, null) : null;
+        return ToDetail(ward, currentDetail);
+    }
+
+    private static WardDetailResponse ToDetail(Ward w, WardDetailResponse? current) =>
+        new(w.Id, w.Code, w.Name, w.Kind, w.ProvinceCode, w.ProvinceName, w.ProvinceKind, w.RetiredAt, w.ReplacedById, current);
+
     public async Task<List<AmenityResponse>> GetAmenitiesAsync(CancellationToken ct) =>
         (await catalog.GetVisibleAmenitiesAsync(ct)).Select(a => new AmenityResponse(a.Id, a.Code, a.NameVi, a.NameEn, a.Icon)).ToList();
 }
@@ -244,8 +261,14 @@ public sealed class ListingService(
         await listings.GetRoomAsync(roomId, landlordId, ct)
         ?? throw new AppException(404, "ROOM_NOT_FOUND", "Room not found.");
 
-    private async Task<Ward> GetWardAsync(int wardId, CancellationToken ct) =>
-        await catalog.GetWardAsync(wardId, ct) ?? throw Invalid("wardId", "The selected ward does not exist.");
+    /// <summary>Chỉ chọn mới được xã/phường đang dùng; dãy trọ đang ở xã/phường đã bị sáp nhập vẫn giữ được khi sửa thông tin khác.</summary>
+    private async Task<Ward> GetWardAsync(int wardId, CancellationToken ct)
+    {
+        var ward = await catalog.GetWardAsync(wardId, ct) ?? throw Invalid("wardId", "The selected ward does not exist.");
+        if (ward.RetiredAt is not null)
+            throw Invalid("wardId", "This ward no longer exists after an administrative merger. Choose the ward it now belongs to.");
+        return ward;
+    }
 
     private async Task EnsureAmenitiesAsync(List<int> ids, List<int> alreadySelected, CancellationToken ct)
     {
@@ -311,7 +334,7 @@ public sealed class ListingService(
         new(400, "VALIDATION_FAILED", "One or more fields are invalid.") { Errors = new Dictionary<string, string[]> { [field] = [message] } };
 
     private static PropertyResponse ToResponse(Property p, int roomCount) => new(
-        p.Id, p.Name, p.AddressLine, p.WardId, p.Ward.Name, p.Ward.ProvinceCode, p.Ward.ProvinceName,
+        p.Id, p.Name, p.AddressLine, p.WardId, p.Ward.Name, p.Ward.ProvinceCode, p.Ward.ProvinceName, p.Ward.RetiredAt is not null,
         p.Location.Y, p.Location.X, p.ElectricityPrice, p.WaterPrice, p.WaterBillingType,
         p.InternetFee, p.InternetBillingType, p.TrashFee, p.TrashBillingType, p.ParkingFee, p.ParkingBillingType,
         p.CurfewTime?.ToString("HH:mm"), p.SharedWithLandlord, p.AllowPets, roomCount, p.CreatedAt, p.UpdatedAt);

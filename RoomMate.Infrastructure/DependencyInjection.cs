@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redis));
         services.AddSingleton<IOtpStore, RedisOtpStore>();
 
+        services.AddSingleton<IAdministrativeDivisionSource, VietnamDivisionSource>();
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
         services.AddSingleton<ITokenService, TokenService>();
 

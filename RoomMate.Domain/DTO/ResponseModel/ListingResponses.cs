@@ -4,6 +4,14 @@ public record ProvinceResponse(string Code, string Name, string Kind);
 
 public record WardResponse(int Id, string Code, string Name, string Kind);
 
+/// <summary>
+/// Xã/phường kèm trạng thái sáp nhập. RetiredAt khác null: xã/phường không còn trong danh mục; CurrentWard là xã/phường hiện hành
+/// đã tiếp nhận nó (đi hết chuỗi sáp nhập), null nếu chưa xác định được.
+/// </summary>
+public record WardDetailResponse(
+    int Id, string Code, string Name, string Kind, string ProvinceCode, string ProvinceName, string ProvinceKind,
+    DateTime? RetiredAt, int? ReplacedById, WardDetailResponse? CurrentWard);
+
 public record AmenityResponse(int Id, string Code, string NameVi, string NameEn, string? Icon);
 
 public record PropertyResponse(
@@ -14,6 +22,7 @@ public record PropertyResponse(
     string WardName,
     string ProvinceCode,
     string ProvinceName,
+    bool WardIsRetired,
     double Latitude,
     double Longitude,
     long ElectricityPrice,
