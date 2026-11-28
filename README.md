@@ -7,6 +7,42 @@ Công nghệ: .NET 10, EF Core 10 theo **Database-First**, PostgreSQL 18 + PostG
 Nguồn chuẩn của database là [database/schema.sql](database/schema.sql) (30 bảng); entity C# được sinh từ database.
 OTP (mã, số lần nhập sai, số lần gửi, mốc khóa) lưu trên **Redis** (Upstash), không có bảng trong database.
 
+## Quy trình Git của team
+
+| Nhánh | Vai trò |
+|---|---|
+| `main` | Bản ổn định. Chỉ nhận merge từ `develop` khi CI của `develop` xanh |
+| `develop` | Nhánh tích hợp chính: mọi chức năng gộp vào đây, CI (`.github/workflows/ci.yml`) build và chạy toàn bộ test |
+| `feature/<ten-chuc-nang>` | Mỗi chức năng một nhánh, tạo từ `develop`, ví dụ `feature/listing-properties-rooms` |
+
+1. Bắt đầu chức năng mới: lấy `develop` mới nhất rồi tạo nhánh từ đó.
+
+```powershell
+git checkout develop
+```
+
+```powershell
+git pull origin develop
+```
+
+```powershell
+git checkout -b feature/ten-chuc-nang
+```
+
+2. Trong lúc làm, thường xuyên kéo `develop` về và merge vào nhánh của mình (sửa xung đột ở nhánh mình, không sửa trên `develop`):
+
+```powershell
+git pull origin develop
+```
+
+3. Chạy `dotnet test` trên máy, commit bằng tiếng Anh theo dạng `feat(scope): ...`, `fix(scope): ...`, `test(scope): ...`,
+   `docs: ...`, rồi push nhánh và mở **Pull Request vào `develop`**. CI phải xanh mới merge.
+4. Khi `develop` xanh và đã kiểm tra đủ, mở Pull Request `develop` → `main`.
+5. Không push thẳng lên `develop` hay `main`; không commit `appsettings.Development.json` hay bất kỳ khóa bí mật nào.
+
+CI chạy trên GitHub với PostgreSQL + PostGIS và Redis riêng (không đụng Supabase hay Upstash). Nên bật trên GitHub
+(Settings → Branches → Add branch ruleset) cho `develop` và `main`: bắt buộc Pull Request và bắt buộc check `CI / test` đạt.
+
 ## Chạy trên máy
 
 1. Cần PostgreSQL 18 có cài PostGIS. `psql` nằm trong thư mục `bin` của PostgreSQL (ví dụ `D:\PostgreSQL\18\bin`);
