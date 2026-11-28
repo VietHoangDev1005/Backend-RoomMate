@@ -45,6 +45,7 @@ public sealed class ListingService(
     IListingRepository listings,
     ICatalogRepository catalog,
     IUserRepository users,
+    ITravelTimeRepository travel,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IListingService
 {
@@ -67,6 +68,8 @@ public sealed class ListingService(
         property.UpdatedAt = now;
         listings.AddProperty(property);
         await unitOfWork.SaveChangesAsync(ct);
+        // BR-22: khoảng cách chim bay tính ngay để lọc theo bán kính dùng được luôn; thời gian đi do TravelTimeJob tính sau.
+        await travel.RefreshStraightLinesAsync(property.Id, null, ct);
 
         property.Ward = ward;
         return ToResponse(property, 0);
@@ -104,6 +107,7 @@ public sealed class ListingService(
         }
 
         await unitOfWork.SaveChangesAsync(ct);
+        if (locationChanged) await travel.RefreshStraightLinesAsync(property.Id, null, ct);
         return ToResponse(property, await listings.CountRoomsAsync(property.Id, ct));
     }
 

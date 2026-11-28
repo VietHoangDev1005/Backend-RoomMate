@@ -17,6 +17,7 @@ public sealed class AdminCatalogService(
     ICatalogRepository catalog,
     ICampusRepository campuses,
     IAuditLogRepository audit,
+    ITravelTimeRepository travel,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IAdminCatalogService
 {
@@ -81,9 +82,9 @@ public sealed class AdminCatalogService(
         campus.Ward = ward;
         campuses.Add(campus);
 
-        // shortcut: BR-23 (tính lại thời gian đi tới các dãy trọ trong 10 km) chưa làm; làm cùng FR-SRCH-03 (OpenRouteService).
         Log(adminId, AuditAction.CreateCampus, AuditTarget.Campus, campus.Id.ToString(), null, ToResponse(campus));
         await unitOfWork.SaveChangesAsync(ct);
+        await RecomputeTravelAsync(campus.Id, ct);
         return ToResponse(campus);
     }
 
@@ -97,6 +98,7 @@ public sealed class AdminCatalogService(
         Apply(campus, input, Now());
         Log(adminId, AuditAction.UpdateCampus, AuditTarget.Campus, campus.Id.ToString(), before, ToResponse(campus));
         await unitOfWork.SaveChangesAsync(ct);
+        if (before.Latitude != input.Latitude || before.Longitude != input.Longitude) await RecomputeTravelAsync(campus.Id, ct);
         return ToResponse(campus);
     }
 
@@ -108,6 +110,8 @@ public sealed class AdminCatalogService(
         campus.UpdatedAt = Now();
         Log(adminId, AuditAction.UpdateCampus, AuditTarget.Campus, campus.Id.ToString(), before, ToResponse(campus));
         await unitOfWork.SaveChangesAsync(ct);
+        // Cơ sở ẩn thì các dòng cũ chỉ bị lọc khi đọc; hiện lại thì tính lại vì lúc bị ẩn nó không được ghi khoảng cách mới.
+        if (before.IsHidden && !hidden) await RecomputeTravelAsync(campus.Id, ct);
         return ToResponse(campus);
     }
 
@@ -164,6 +168,7 @@ public sealed class AdminCatalogService(
         var existing = (await campuses.GetAllForImportAsync(ct)).GroupBy(c => Key(c.SchoolName, c.Name)).ToDictionary(g => g.Key, g => g.First());
         var now = Now();
         int created = 0, updated = 0;
+        var moved = new List<Guid>();
         foreach (var (input, wardCode) in parsed)
         {
             var ward = wards[wardCode];
@@ -171,6 +176,7 @@ public sealed class AdminCatalogService(
             if (existing.TryGetValue(Key(input.SchoolName, input.Name), out var campus))
             {
                 // Giữ logo đã có vì CSV không có cột logo.
+                if (campus.Location.Y != input.Latitude || campus.Location.X != input.Longitude) moved.Add(campus.Id);
                 Apply(campus, withWard with { SchoolLogoUrl = campus.SchoolLogoUrl }, now);
                 updated++;
             }
@@ -179,6 +185,7 @@ public sealed class AdminCatalogService(
                 campus = new Campus { Id = Guid.CreateVersion7(), CreatedAt = now };
                 Apply(campus, withWard, now);
                 campuses.Add(campus);
+                moved.Add(campus.Id);
                 created++;
             }
         }
@@ -186,10 +193,21 @@ public sealed class AdminCatalogService(
         var result = new CampusImportResult(created, updated);
         Log(adminId, AuditAction.ImportCampuses, AuditTarget.Campus, "csv", null, result);
         await unitOfWork.SaveChangesAsync(ct);
+        foreach (var campusId in moved) await RecomputeTravelAsync(campusId, ct);
         return result;
     }
 
     // ----- Hỗ trợ -----
+
+    /// <summary>
+    /// BR-23: cơ sở trường mới, dời vị trí hoặc hiện lại: ghi lại khoảng cách chim bay tới các dãy trọ trong 10 km và đánh dấu
+    /// các dãy trọ đó chờ TravelTimeJob tính lại thời gian đi.
+    /// </summary>
+    private async Task RecomputeTravelAsync(Guid campusId, CancellationToken ct)
+    {
+        await travel.ResetCampusAsync(campusId, ct);
+        await travel.RefreshStraightLinesAsync(null, campusId, ct);
+    }
 
     private static string Key(string school, string name) => (school + "|" + name).ToLowerInvariant();
 
