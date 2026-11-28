@@ -28,9 +28,9 @@ public interface IAppointmentRepository
     /// <summary>FR-APT-04: lịch của chủ trọ theo trạng thái và khoảng thời gian (dạng lịch tuần), giờ hẹn sớm nhất trước.</summary>
     Task<List<Appointment>> GetForLandlordAsync(Guid landlordId, string? status, DateTime? from, DateTime? to, CancellationToken ct);
 
-    /// <summary>BR-33: lịch Chờ xác nhận đến giờ hẹn mà chưa xác nhận thì chuyển Hết hạn; trả về số lịch đã đổi.</summary>
-    Task<int> ExpirePendingAsync(DateTime now, CancellationToken ct);
+    /// <summary>BR-33: lịch Chờ xác nhận đã đến giờ hẹn mà chưa xác nhận (tracked, để chuyển Hết hạn và báo người thuê).</summary>
+    Task<List<Appointment>> GetPendingPastAsync(DateTime now, CancellationToken ct);
 
-    /// <summary>BR-33: lịch Đã xác nhận chuyển Đã diễn ra sau giờ hẹn 2 giờ; trả về số lịch đã đổi.</summary>
-    Task<int> CompleteConfirmedAsync(DateTime now, CancellationToken ct);
+    /// <summary>BR-33: lịch Đã xác nhận đã quá giờ hẹn 2 giờ (tracked, để chuyển Đã diễn ra).</summary>
+    Task<List<Appointment>> GetConfirmedFinishedAsync(DateTime now, CancellationToken ct);
 }

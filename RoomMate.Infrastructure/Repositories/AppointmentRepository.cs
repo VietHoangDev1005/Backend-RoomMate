@@ -47,14 +47,12 @@ public sealed class AppointmentRepository(AppDbContext db) : IAppointmentReposit
             .OrderBy(a => a.ScheduledAt)
             .ToListAsync(ct);
 
-    public Task<int> ExpirePendingAsync(DateTime now, CancellationToken ct) =>
-        db.Appointments.Where(a => a.Status == AppointmentStatus.Pending && a.ScheduledAt <= now)
-            .ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, AppointmentStatus.Expired), ct);
+    public Task<List<Appointment>> GetPendingPastAsync(DateTime now, CancellationToken ct) =>
+        WithDetails().Where(a => a.Status == AppointmentStatus.Pending && a.ScheduledAt <= now).ToListAsync(ct);
 
-    public Task<int> CompleteConfirmedAsync(DateTime now, CancellationToken ct)
+    public Task<List<Appointment>> GetConfirmedFinishedAsync(DateTime now, CancellationToken ct)
     {
         var cutoff = now - CompleteAfter;
-        return db.Appointments.Where(a => a.Status == AppointmentStatus.Confirmed && a.ScheduledAt <= cutoff)
-            .ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, AppointmentStatus.Completed), ct);
+        return WithDetails().Where(a => a.Status == AppointmentStatus.Confirmed && a.ScheduledAt <= cutoff).ToListAsync(ct);
     }
 }

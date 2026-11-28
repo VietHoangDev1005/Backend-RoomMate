@@ -17,6 +17,7 @@ namespace RoomMate.Application.Services;
 public sealed class AdminReviewService(
     IListingRepository listings,
     IAuditLogRepository audit,
+    INotificationService notifications,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IAdminReviewService
 {
@@ -61,6 +62,7 @@ public sealed class AdminReviewService(
         room.LastConfirmedAt = now;
         Log(adminId, AuditAction.ApproveRoom, room.Id, null);
         await unitOfWork.SaveChangesAsync(ct);
+        await NotifyLandlordAsync(room, NotificationType.ListingApproved, null, ct);
         return ToResponse(room);
     }
 
@@ -75,8 +77,10 @@ public sealed class AdminReviewService(
         room.RejectionNote = note;
         room.ReviewedAt = Now();
         room.ReviewedById = adminId;
-        Log(adminId, AuditAction.RejectRoom, room.Id, string.Join(", ", reasons) + (note is null ? "" : $": {note}"));
+        var rejection = string.Join(", ", reasons) + (note is null ? "" : $": {note}");
+        Log(adminId, AuditAction.RejectRoom, room.Id, rejection);
         await unitOfWork.SaveChangesAsync(ct);
+        await NotifyLandlordAsync(room, NotificationType.ListingRejected, rejection, ct);
         return ToResponse(room);
     }
 
@@ -92,6 +96,7 @@ public sealed class AdminReviewService(
         room.ReviewedById = adminId;
         Log(adminId, AuditAction.SuspendRoom, room.Id, reason);
         await unitOfWork.SaveChangesAsync(ct);
+        await NotifyLandlordAsync(room, NotificationType.ListingSuspended, reason, ct);
         return ToResponse(room);
     }
 
@@ -109,10 +114,19 @@ public sealed class AdminReviewService(
         room.ReviewedById = adminId;
         Log(adminId, AuditAction.ReopenRoom, room.Id, changed ? "Content changed while suspended: sent back to review." : null);
         await unitOfWork.SaveChangesAsync(ct);
+        // Về Chờ duyệt thì chưa báo; chủ trọ nhận kết quả khi tin được duyệt hoặc từ chối.
+        if (!changed) await NotifyLandlordAsync(room, NotificationType.ListingReopened, null, ct);
         return ToResponse(room);
     }
 
     // ----- Hỗ trợ -----
+
+    private Task NotifyLandlordAsync(Room room, string type, string? reason, CancellationToken ct)
+    {
+        var args = new Dictionary<string, string> { ["room"] = room.Title };
+        if (reason is not null) args["reason"] = reason;
+        return notifications.NotifyAsync(room.Property.LandlordId, type, args, new Dictionary<string, string> { ["roomId"] = room.Id.ToString() }, ct);
+    }
 
     private async Task<Room> FindAsync(Guid roomId, CancellationToken ct) =>
         await listings.GetRoomForReviewAsync(roomId, ct) ?? throw new AppException(404, "ROOM_NOT_FOUND", "Room not found.");
