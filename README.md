@@ -158,6 +158,27 @@ lượt thuê hoạt động (BR-14, BR-17). Mô tả không được chứa s�
 **Job nền `ListingMaintenanceJob`** (mỗi giờ): phòng Sắp trống đến ngày trống (giờ Việt Nam) chuyển Còn trống; tin Đã duyệt
 không cập nhật hoặc xác nhận trong 45 ngày chuyển Ẩn. Chưa có nhắc ở mốc 30 ngày (chờ hệ thống thông báo FR-NOTI).
 
+## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
+
+Mọi endpoint `/api/admin/*` chỉ cho tài khoản vai trò Admin (vai trò khác nhận 403). Admin đăng nhập bằng `POST /api/auth/login`.
+Mỗi thao tác ghi `audit_logs` (ai, lúc nào, đối tượng, lý do) cùng lần lưu với thay đổi (BR-81).
+
+| Endpoint | Việc |
+|---|---|
+| `GET /api/admin/rooms/pending?page=` | Hàng chờ duyệt, gửi duyệt sớm nhất lên đầu, 20 tin mỗi trang; mỗi tin kèm dãy trọ, chủ trọ và `changes` (FR-ADM-04) |
+| `GET /api/admin/rooms/{id}` | Xem một tin như người dùng thấy, kèm các trường đã đổi so với bản đã duyệt gần nhất |
+| `POST /api/admin/rooms/{id}/approve` | `{ updatedAt }` là `room.updatedAt` Admin đã xem; chủ trọ sửa sau đó thì 409 `ROOM_CHANGED`. Lưu bản đã duyệt vào `approved_snapshot` |
+| `POST /api/admin/rooms/{id}/reject` | `{ updatedAt, reasons: [...], note? }`, ít nhất một lý do: WrongPhotos, WrongInformation, Violation, Duplicate, Other (BR-18) |
+| `POST /api/admin/rooms/{id}/suspend` | `{ reason }` tạm ẩn tin đã duyệt (BR-80) |
+| `POST /api/admin/rooms/{id}/reopen` | Mở lại; nếu chủ trọ đã sửa trường quan trọng lúc bị ẩn thì tin về Chờ duyệt |
+| `GET/POST /api/admin/amenities`, `PUT /api/admin/amenities/{id}` | Tiện ích (mã không đổi được sau khi tạo) |
+| `GET/POST /api/admin/campuses`, `PUT /api/admin/campuses/{id}` | Trường và cơ sở trường, ghim vị trí trong Việt Nam |
+| `PATCH .../amenities/{id}/visibility`, `PATCH .../campuses/{id}/visibility` | `{ isHidden }`: chỉ ẩn hoặc hiện lại, không xóa (BR-83) |
+| `POST /api/admin/campuses/import` | Multipart, trường `file`, CSV UTF-8 tối đa 1 MB. Tiêu đề `school_name,school_short_name,school_name_en,campus_name,address,ward_code,latitude,longitude`. Trùng tên trường + tên cơ sở thì cập nhật; một dòng sai là không import gì |
+| `GET /api/campuses?q=` | Công khai: cơ sở trường chưa ẩn, gõ không dấu vẫn tìm được |
+
+Chưa làm: tính lại thời gian đi khi thêm hoặc dời cơ sở trường (BR-23) và thông báo kết quả duyệt cho chủ trọ (làm cùng FR-NOTI).
+
 ## Danh mục tỉnh/thành, xã/phường tự đồng bộ
 
 `WardSyncJob` (BackgroundService) chạy khi API khởi động và mỗi 24 giờ (`WardSync:IntervalHours`), cập nhật bảng `wards`
