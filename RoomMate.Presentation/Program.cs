@@ -31,6 +31,17 @@ builder.Services.Configure<OtpSettings>(config.GetSection("Otp"));
 builder.Services.Configure<JwtSettings>(config.GetSection("Jwt"));
 builder.Services.Configure<SmtpSettings>(config.GetSection("SmtpSettings"));
 builder.Services.Configure<LoginSettings>(config.GetSection("Login"));
+
+// ---------- Thanh toán đẩy tin qua SePay (FR-BOOST, BR-90 đến BR-94) ----------
+builder.Services.Configure<SePaySettings>(config.GetSection("SePay"));
+builder.Services.Configure<List<BoostPackageOption>>(config.GetSection("BoostPackages"));
+var sePay = config.GetSection("SePay").Get<SePaySettings>() ?? new SePaySettings();
+// Chưa khai báo SePay thì API vẫn chạy (các chức năng khác không phụ thuộc); chỉ chặn khi deploy production.
+if (!sePay.IsConfigured)
+{
+    if (!isDev) throw new InvalidOperationException("Thiếu cấu hình SePay (SePay__WebhookApiKey, SePay__BankCode, SePay__AccountNumber, SePay__AccountName).");
+    Console.WriteLine("[WARN] SePay chưa được cấu hình đủ: chức năng thanh toán đẩy tin sẽ báo lỗi cho tới khi điền mục SePay.");
+}
 if (Required("Jwt:Key").Length < 32) throw new InvalidOperationException("Jwt:Key phải dài tối thiểu 32 ký tự.");
 
 // ---------- Service, Repository (Application và Infrastructure) ----------

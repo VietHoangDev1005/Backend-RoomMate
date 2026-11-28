@@ -85,6 +85,21 @@ mỗi lần chạy, lấy chuỗi kết nối từ `ConnectionStrings:LocalConne
 đồng hồ giả. OTP dùng Redis thật trong `ConnectionStrings:Redis` với tiền tố khóa riêng cho mỗi lần chạy, xóa sạch khi xong.
 Test không bao giờ chạy trên Supabase. Redis lỗi thì API trả 503 `SERVICE_UNAVAILABLE`.
 
+## Thanh toán đẩy tin qua SePay (FR-BOOST, đang thiết lập)
+
+Cấu hình ở mục `SePay` (bí mật để trong `appsettings.Development.json` hoặc biến môi trường `SePay__...`):
+
+| Khóa | Ý nghĩa |
+|---|---|
+| `WebhookApiKey` | API key tự đặt khi tạo webhook trên dashboard SePay (chứng thực kiểu API Key); SePay gửi header `Authorization: Apikey <key>` |
+| `BankCode` | Tên ngân hàng của tài khoản nhận theo SePay, ví dụ `MBBank` |
+| `AccountNumber`, `AccountName` | Tài khoản nhận tiền của hệ thống, đã liên kết với SePay |
+| `OrderCodePrefix` | Tiền tố mã thanh toán, phải trùng "Cấu trúc mã thanh toán" trên SePay (mặc định `RM`) |
+| `OrderExpiryMinutes` | Đơn hết hạn sau 15 phút (BR-93) |
+
+Gói đẩy tin và giá nằm ở mục `BoostPackages` (BR-90). Ở máy dev chưa điền SePay thì API vẫn chạy và in cảnh báo;
+ở production thiếu SePay thì API không khởi động.
+
 ## Database dùng chung cho team trên Supabase (gói Free)
 
 Project Supabase `RoomMate` (ref `pijesgezfmfygpgqsvcm`, vùng Singapore, PostgreSQL 17) đã được áp `database/schema.sql`.
