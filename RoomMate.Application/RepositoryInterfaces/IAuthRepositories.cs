@@ -53,6 +53,25 @@ public interface ICampusRepository
     Task<Campus?> GetVisibleAsync(Guid id, CancellationToken ct);
 
     Task<Campus?> GetAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Có kèm Ward (tracked, để sửa).</summary>
+    Task<Campus?> GetWithWardAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Tìm theo tên trường, tên viết tắt hoặc tên cơ sở, gõ không dấu vẫn ra (f_unaccent). Có kèm Ward.
+    /// </summary>
+    Task<List<Campus>> SearchAsync(string? query, bool includeHidden, CancellationToken ct);
+
+    /// <summary>Mọi cơ sở trường (tracked), để import CSV khớp theo tên trường + tên cơ sở.</summary>
+    Task<List<Campus>> GetAllForImportAsync(CancellationToken ct);
+
+    void Add(Campus campus);
+}
+
+/// <summary>BR-81: nhật ký thao tác Admin, chỉ thêm.</summary>
+public interface IAuditLogRepository
+{
+    void Add(AuditLog log);
 }
 
 /// <summary>Một mã OTP đang chờ xác minh.</summary>

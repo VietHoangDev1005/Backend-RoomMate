@@ -85,6 +85,34 @@ public sealed class CampusRepository(AppDbContext db) : ICampusRepository
     public Task<Campus?> GetVisibleAsync(Guid id, CancellationToken ct) => db.Campuses.FirstOrDefaultAsync(c => c.Id == id && !c.IsHidden, ct);
 
     public Task<Campus?> GetAsync(Guid id, CancellationToken ct) => db.Campuses.FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public Task<Campus?> GetWithWardAsync(Guid id, CancellationToken ct) =>
+        db.Campuses.Include(c => c.Ward).FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public Task<List<Campus>> SearchAsync(string? query, bool includeHidden, CancellationToken ct)
+    {
+        var campuses = db.Campuses.AsNoTracking().Include(c => c.Ward).Where(c => includeHidden || !c.IsHidden);
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            // Dùng cùng hàm f_unaccent với index trigram của schema để gõ không dấu vẫn khớp.
+            var pattern = AppDbContext.ContainsPattern(query);
+            campuses = campuses.Where(c =>
+                EF.Functions.ILike(AppDbContext.Unaccent(c.SchoolName.ToLower()), AppDbContext.Unaccent(pattern))
+                || EF.Functions.ILike(AppDbContext.Unaccent((c.SchoolShortName ?? "").ToLower()), AppDbContext.Unaccent(pattern))
+                || EF.Functions.ILike(AppDbContext.Unaccent(c.Name.ToLower()), AppDbContext.Unaccent(pattern)));
+        }
+
+        return campuses.OrderBy(c => c.SchoolName).ThenBy(c => c.Name).ToListAsync(ct);
+    }
+
+    public Task<List<Campus>> GetAllForImportAsync(CancellationToken ct) => db.Campuses.ToListAsync(ct);
+
+    public void Add(Campus campus) => db.Campuses.Add(campus);
+}
+
+public sealed class AuditLogRepository(AppDbContext db) : IAuditLogRepository
+{
+    public void Add(AuditLog log) => db.AuditLogs.Add(log);
 }
 
 public sealed class RefreshTokenRepository(AppDbContext db) : IRefreshTokenRepository

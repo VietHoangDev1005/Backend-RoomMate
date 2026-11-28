@@ -20,6 +20,17 @@ public interface ICatalogRepository
 
     /// <summary>BR-83: tiện ích bị ẩn không xuất hiện trong lựa chọn mới.</summary>
     Task<List<Amenity>> GetVisibleAmenitiesAsync(CancellationToken ct);
+
+    /// <summary>Mọi tiện ích kể cả đã ẩn (cho Admin).</summary>
+    Task<List<Amenity>> GetAllAmenitiesAsync(CancellationToken ct);
+
+    /// <summary>Tracked, để sửa.</summary>
+    Task<Amenity?> GetAmenityAsync(int id, CancellationToken ct);
+
+    void AddAmenity(Amenity amenity);
+
+    /// <summary>Xã/phường đang dùng theo mã của Nhà nước (import CSV).</summary>
+    Task<List<Ward>> GetActiveWardsByCodeAsync(IEnumerable<string> codes, CancellationToken ct);
 }
 
 /// <summary>Dãy trọ và phòng của chủ trọ. Mọi hàm Get chỉ trả bản ghi thuộc <c>landlordId</c> và chưa xóa.</summary>
@@ -41,6 +52,12 @@ public interface IListingRepository
 
     /// <summary>FR-LIST-06: lọc theo dãy, trạng thái duyệt, trạng thái phòng; mới cập nhật trước.</summary>
     Task<List<Room>> GetRoomsAsync(Guid landlordId, Guid? propertyId, string? approvalStatus, string? status, CancellationToken ct);
+
+    /// <summary>FR-ADM-03: tin Chờ duyệt, gửi duyệt sớm nhất lên đầu; có kèm Property, Ward, Landlord.</summary>
+    Task<(List<Room> Rooms, int Total)> GetPendingRoomsAsync(int page, int pageSize, CancellationToken ct);
+
+    /// <summary>Phòng bất kỳ (không lọc theo chủ trọ) kèm Property, Ward, Landlord; tracked, để Admin duyệt.</summary>
+    Task<Room?> GetRoomForReviewAsync(Guid id, CancellationToken ct);
 
     Task<bool> RoomHasActiveTenancyAsync(Guid roomId, CancellationToken ct);
 
