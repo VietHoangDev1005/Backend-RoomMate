@@ -1,11 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using StackExchange.Redis;
+using RoomMate.Domain.DTO;
 using RoomMate.Domain.Exceptions;
 
 namespace RoomMate.Presentation.Middlewares;
 
-/// <summary>Đổi lỗi thành JSON thống nhất { code, message, errors?, retryAfterSeconds? } với thông báo tiếng Anh.</summary>
+/// <summary>
+/// Đổi lỗi thành APIResponse { statusCode, message, content = null, error = { code, errors?, retryAfterSeconds? } } với
+/// thông báo tiếng Anh; FE dịch theo error.code.
+/// </summary>
 public sealed class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddleware> logger)
 {
     public async Task InvokeAsync(HttpContext context)
@@ -47,6 +51,6 @@ public sealed class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionM
         context.Response.Clear();
         context.Response.StatusCode = status;
         if (retryAfterSeconds is not null) context.Response.Headers.RetryAfter = retryAfterSeconds.Value.ToString();
-        return context.Response.WriteAsJsonAsync(new { code, message, errors, retryAfterSeconds });
+        return context.Response.WriteAsJsonAsync(APIResponse.Fail(message, status, new ApiError(code, errors, retryAfterSeconds)));
     }
 }
