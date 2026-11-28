@@ -197,7 +197,9 @@ Cách tính:
 - `TravelTimeJob` (mỗi 30 phút) gọi OpenRouteService Matrix: đi bộ `foot-walking`, xe đạp `cycling-regular`, xe máy
   `driving-car` (BR-22), mỗi dãy trọ 3 request. Mỗi request ghi `external_logs` để đếm hạn mức (NFR-12).
 - ORS lỗi hoặc hết `OpenRouteService:DailyRequestLimit` (mặc định 500) thì dừng tới 0:00 hôm sau giờ Việt Nam (BR-24).
-- Cần `OpenRouteService:ApiKey` (đăng ký miễn phí ở openrouteservice.org → Dashboard → Tokens) trong
+- Gói Basic miễn phí: Matrix 500 request/ngày, 40 request/phút; mỗi lượt job tính tối đa 13 dãy trọ (39 request).
+- Địa chỉ API: `https://api.heigit.org/openrouteservice/` (HeiGIT đã tắt `api.openrouteservice.org` từ 28/9/2026).
+- Cần `OpenRouteService:ApiKey` (đăng ký miễn phí ở account.heigit.org → API Key) trong
   `appsettings.Development.json` hoặc biến môi trường `OpenRouteService__ApiKey`. Thiếu key thì chỉ có khoảng cách chim bay.
 
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)

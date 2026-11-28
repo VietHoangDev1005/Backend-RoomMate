@@ -9,7 +9,8 @@ using RoomMate.Domain.Settings;
 namespace RoomMate.Infrastructure.ExternalServices;
 
 /// <summary>
-/// OpenRouteService Matrix API v2: POST {BaseUrl}v2/matrix/{profile}, header Authorization = API key,
+/// OpenRouteService Matrix API v2: POST {BaseUrl}v2/matrix/{profile} (BaseUrl mặc định https://api.heigit.org/openrouteservice/),
+/// header Authorization = API key,
 /// body { locations: [[lon, lat], ...], sources: [0], destinations: [1..n], metrics: ["distance","duration"], units: "m" }.
 /// Kết quả durations[0][i] (giây) và distances[0][i] (mét), null khi không có đường.
 /// </summary>
