@@ -34,6 +34,11 @@ builder.Services.Configure<LoginSettings>(config.GetSection("Login"));
 builder.Services.Configure<CloudinarySettings>(config.GetSection("Cloudinary"));
 builder.Services.Configure<WardSyncSettings>(config.GetSection("WardSync"));
 
+// ---------- Gemini (FR-AI). Thiếu key thì API vẫn chạy: các nút AI chuyển sang cách làm thường (BR-73) ----------
+builder.Services.Configure<GeminiSettings>(config.GetSection("Gemini"));
+if (!(config.GetSection("Gemini").Get<GeminiSettings>() ?? new GeminiSettings()).IsConfigured)
+    Console.WriteLine("[WARN] Gemini:ApiKey chưa được cấu hình: các tính năng AI sẽ dùng cách làm thường.");
+
 // ---------- Thanh toán đẩy tin qua SePay (FR-BOOST, BR-90 đến BR-94) ----------
 builder.Services.Configure<SePaySettings>(config.GetSection("SePay"));
 builder.Services.Configure<List<BoostPackageOption>>(config.GetSection("BoostPackages"));

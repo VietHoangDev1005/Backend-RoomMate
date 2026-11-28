@@ -182,6 +182,14 @@ không cần sửa code hay API.
 (NQ 388/NQ-UBTVQH16), Đồng Nai 33 phường, 62 xã (NQ 237/NQ-UBTVQH16). provinces.open-api.vn lúc đó chưa có 22 phường mới này.
 
 
+## Gemini (FR-AI)
+
+Điền `Gemini:ApiKey` trong `appsettings.Development.json` (không commit) hoặc biến môi trường `Gemini__ApiKey`; lấy key ở
+Google AI Studio → Get API key. Model mặc định `gemini-3.5-flash`, dự phòng `gemini-flash-lite-latest` khi model chính quá tải.
+Timeout 10 giây (BR-73) và hạn mức lượt mỗi ngày (BR-70) nằm ở mục `Gemini` trong `appsettings.json`.
+`ProviderDailyRequestLimit` (mặc định 1000) cần so lại với hạn mức thật của gói miễn phí trên AI Studio. Thiếu key thì API vẫn
+chạy và in cảnh báo. Hiện mới có cấu hình (`GeminiSettings`); các tính năng AI chưa làm.
+
 ## Cloudinary (ảnh, NFR-09)
 
 Điền vào `appsettings.Development.json` (không commit) hoặc biến môi trường `Cloudinary__CloudName`, `Cloudinary__ApiKey`,
