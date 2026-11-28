@@ -158,6 +158,27 @@ lượt thuê hoạt động (BR-14, BR-17). Mô tả không được chứa s�
 **Job nền `ListingMaintenanceJob`** (mỗi giờ): phòng Sắp trống đến ngày trống (giờ Việt Nam) chuyển Còn trống; tin Đã duyệt
 không cập nhật hoặc xác nhận trong 45 ngày chuyển Ẩn. Chưa có nhắc ở mốc 30 ngày (chờ hệ thống thông báo FR-NOTI).
 
+## Tìm phòng và lưu tin (FR-SRCH-01, 02, 04, 05, 07, 08, 09, 10, FR-FAV-01)
+
+| Endpoint | Việc |
+|---|---|
+| `GET /api/rooms` | Không cần đăng nhập. Chỉ tin Đã duyệt, Còn trống hoặc Sắp trống, chủ trọ không bị khóa, chưa xóa (BR-20). 20 kết quả mỗi trang |
+| `GET /api/rooms/{id}` | Trang chi tiết: ảnh, bảng giá dãy trọ, tiện ích, thời gian đi tới trường, chủ trọ (tên, ngày tham gia, số tin đang đăng, điểm đánh giá). Không có số điện thoại. Khách gửi header `X-Device-Id` để được tính lượt xem |
+| `POST /api/rooms/{id}/phone` | Hiện số: chỉ Người thuê đã đăng nhập, mỗi lần bấm ghi vào `room_events` (BR-25) |
+| `GET /api/rooms/{id}/cost-estimate?occupants=&electricityKwh=&waterM3=` | Ước tính chi phí tháng theo công thức hóa đơn (BR-56), mặc định 100 kWh; phần mỗi người làm tròn lên 1.000 đ |
+| `PUT/DELETE /api/users/me/saved-rooms/{roomId}`, `GET /api/users/me/saved-rooms` | Lưu, bỏ lưu, danh sách tin đã lưu (tối đa 200 - BR-37). Tin ngừng hiển thị vẫn trong danh sách với `isAvailable: false` |
+| `GET /api/users/me/viewed-rooms` | 50 phòng xem gần nhất (FR-SRCH-10) |
+
+Tham số tìm kiếm: `q` (tiêu đề, mô tả, tên dãy, địa chỉ, xã, tỉnh; gõ không dấu và gõ dở chữ vẫn ra), `provinceCode`, `wardId`,
+`minRent`, `maxRent`, `minArea`, `maxArea`, `roomTypes` (lặp lại được), `amenityIds` (phòng phải có đủ), `occupants`,
+`gender` (Male/Female, gồm cả phòng không giới hạn), `noCurfew`, `notSharedWithLandlord`, `allowPets`,
+`sort` = `newest` (mặc định, tin đang đẩy đứng trước - BR-92) | `price_asc` | `price_desc` | `rating` (phòng có từ 3 đánh giá
+trước - BR-21), `page`.
+
+Lượt xem (BR-26): mỗi người (hoặc mỗi thiết bị với Khách) một lượt mỗi phòng trong 24 giờ, chủ trọ xem tin của mình không tính.
+Nước tính theo m³ mà không nhập `waterM3` thì ước tính giả định 4 m³/người (`waterAssumed: true`).
+Chưa làm ở mục này: lọc theo trường và bản đồ (FR-SRCH-03, 06), chia sẻ link (FR-SRCH-11, phía app/web dùng `GET /api/rooms/{id}`).
+
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
 
 Mọi endpoint `/api/admin/*` chỉ cho tài khoản vai trò Admin (vai trò khác nhận 403). Admin đăng nhập bằng `POST /api/auth/login`.
