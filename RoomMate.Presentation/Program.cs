@@ -31,6 +31,7 @@ builder.Services.Configure<OtpSettings>(config.GetSection("Otp"));
 builder.Services.Configure<JwtSettings>(config.GetSection("Jwt"));
 builder.Services.Configure<SmtpSettings>(config.GetSection("SmtpSettings"));
 builder.Services.Configure<LoginSettings>(config.GetSection("Login"));
+builder.Services.Configure<CloudinarySettings>(config.GetSection("Cloudinary"));
 if (Required("Jwt:Key").Length < 32) throw new InvalidOperationException("Jwt:Key phải dài tối thiểu 32 ký tự.");
 
 // ---------- Service, Repository (Application và Infrastructure) ----------

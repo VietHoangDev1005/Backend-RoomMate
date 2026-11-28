@@ -109,6 +109,13 @@ không cập nhật hoặc xác nhận trong 45 ngày chuyển Ẩn. Chưa có n
 
 Bảng `wards` cần dữ liệu (import CSV, FR-ADM-07) thì chủ trọ mới chọn được xã/phường khi tạo dãy trọ.
 
+## Cloudinary (ảnh, NFR-09)
+
+Điền vào `appsettings.Development.json` (không commit) hoặc biến môi trường `Cloudinary__CloudName`, `Cloudinary__ApiKey`,
+`Cloudinary__ApiSecret`. Lấy ở Cloudinary Console → Settings → API Keys. `ApiSecret` là bí mật: không commit, không gửi cho
+client. `Cloudinary:UploadFolder` (mặc định `roommate`) là thư mục gốc; `MaxImageBytes` = 5 MB mỗi ảnh (BR-12).
+Hiện mới có cấu hình (`CloudinarySettings`); API ký upload cho client chưa làm.
+
 ## Database dùng chung cho team trên Supabase (gói Free)
 
 Project Supabase `RoomMate` (ref `pijesgezfmfygpgqsvcm`, vùng Singapore, PostgreSQL 17) đã được áp `database/schema.sql`.
