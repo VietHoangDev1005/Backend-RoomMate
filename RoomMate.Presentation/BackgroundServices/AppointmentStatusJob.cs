@@ -6,7 +6,7 @@ namespace RoomMate.Presentation.BackgroundServices;
 /// BR-33: mỗi 5 phút chuyển lịch Chờ xác nhận đã đến giờ hẹn sang Hết hạn, lịch Đã xác nhận quá giờ hẹn 2 giờ sang Đã diễn ra.
 /// Chạy dày vì trạng thái lịch cần đúng giờ; xác nhận và hủy cũng tự kiểm tra giờ nên không phụ thuộc job.
 /// </summary>
-public sealed class AppointmentStatusJob(IServiceScopeFactory scopeFactory, ILogger<AppointmentStatusJob> logger) : BackgroundService
+public sealed class AppointmentStatusJob(IServiceScopeFactory scopeFactory, JobMonitor monitor, ILogger<AppointmentStatusJob> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
 
@@ -15,14 +15,7 @@ public sealed class AppointmentStatusJob(IServiceScopeFactory scopeFactory, ILog
         using var timer = new PeriodicTimer(Interval);
         do
         {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Appointment status job failed");
-            }
+            await monitor.RunAsync(nameof(AppointmentStatusJob), () => RunOnceAsync(stoppingToken), stoppingToken);
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }

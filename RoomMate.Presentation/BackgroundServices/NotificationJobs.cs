@@ -28,7 +28,7 @@ public sealed class PushDispatchJob(InMemoryPushQueue queue, IServiceScopeFactor
 /// Mỗi 5 phút: nhắc lịch xem phòng trước 2 giờ (FR-APT-05), nhắc chủ trọ xác nhận còn trống sau 30 ngày (BR-15), xóa thông báo
 /// quá 90 ngày (BR-38).
 /// </summary>
-public sealed class NotificationJob(IServiceScopeFactory scopeFactory, ILogger<NotificationJob> logger) : BackgroundService
+public sealed class NotificationJob(IServiceScopeFactory scopeFactory, JobMonitor monitor, ILogger<NotificationJob> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
 
@@ -37,14 +37,7 @@ public sealed class NotificationJob(IServiceScopeFactory scopeFactory, ILogger<N
         using var timer = new PeriodicTimer(Interval);
         do
         {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Notification job failed");
-            }
+            await monitor.RunAsync(nameof(NotificationJob), () => RunOnceAsync(stoppingToken), stoppingToken);
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }

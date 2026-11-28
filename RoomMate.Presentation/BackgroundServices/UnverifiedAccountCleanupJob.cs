@@ -12,6 +12,7 @@ public sealed class UnverifiedAccountCleanupJob(
     IServiceScopeFactory scopeFactory,
     IOptions<OtpSettings> options,
     TimeProvider timeProvider,
+    JobMonitor monitor,
     ILogger<UnverifiedAccountCleanupJob> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
@@ -21,15 +22,7 @@ public sealed class UnverifiedAccountCleanupJob(
         using var timer = new PeriodicTimer(Interval);
         do
         {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // Database tạm lỗi: ghi log và thử lại ở lượt sau, không làm dừng API.
-                logger.LogError(ex, "Unverified account cleanup failed");
-            }
+            await monitor.RunAsync(nameof(UnverifiedAccountCleanupJob), () => RunOnceAsync(stoppingToken), stoppingToken);
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
