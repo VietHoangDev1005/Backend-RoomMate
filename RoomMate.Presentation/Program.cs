@@ -1,10 +1,12 @@
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RoomMate.Application;
+using RoomMate.Application.ServiceInterfaces;
 using RoomMate.Domain.Entities;
 using RoomMate.Domain.Enums;
+using RoomMate.Domain.Settings;
 using RoomMate.Infrastructure;
 using RoomMate.Infrastructure.DBContext;
+using RoomMate.Presentation.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -17,6 +19,12 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(postgres, npgsql => npgsql.UseNetTopologySuite());   // cột geography(point, 4326)
     if (isDev) options.EnableDetailedErrors();
 });
+
+// ---------- Cấu hình: OTP (BR-03, BR-04, lưu trên Redis), JWT (BR-06), SMTP. Khóa bí mật nằm ở appsettings.Development.json hoặc biến môi trường ----------
+builder.Services.Configure<OtpSettings>(config.GetSection("Otp"));
+builder.Services.Configure<JwtSettings>(config.GetSection("Jwt"));
+builder.Services.Configure<SmtpSettings>(config.GetSection("SmtpSettings"));
+if (Required("Jwt:Key").Length < 32) throw new InvalidOperationException("Jwt:Key phải dài tối thiểu 32 ký tự.");
 
 // ---------- Service, Repository (Application và Infrastructure) ----------
 builder.Services.AddApplication();
@@ -35,6 +43,7 @@ if (isDev)
     app.MapOpenApi();   // /openapi/v1.json
 }
 
+app.UseMiddleware<ExceptionMiddleware>();
 app.UseHttpsRedirection();
 app.MapControllers();
 
@@ -79,7 +88,10 @@ static async Task SeedAdminAsync(WebApplication app)
         IsVerified = true,
         VerifiedAt = now,
     };
-    admin.PasswordHash = new PasswordHasher<User>().HashPassword(admin, password);
+    admin.PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHashService>().Hash(password);
     db.Users.Add(admin);
     await db.SaveChangesAsync();
 }
+
+// Cho phép project test dựng API thật bằng WebApplicationFactory<Program>.
+public partial class Program;
