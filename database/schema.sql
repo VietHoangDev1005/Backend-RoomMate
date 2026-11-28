@@ -120,7 +120,7 @@ COMMENT ON TABLE amenities IS 'Danh mục tiện ích, tên hai ngôn ngữ (NFR
 
 CREATE TABLE users (
     id                  uuid PRIMARY KEY DEFAULT uuidv7(),
-    role                varchar(16)  NOT NULL CHECK (role IN ('Tenant', 'Landlord', 'Admin')),
+    role                varchar(16)  NOT NULL CHECK (role IN ('Tenant', 'Landlord', 'Staff', 'Admin')),
     email               citext       NOT NULL CHECK (char_length(email) <= 254),
     phone               varchar(16)  CHECK (phone ~ '^\+84(3|5|7|8|9)[0-9]{8}$'),
     password_hash       varchar(256) NOT NULL,
