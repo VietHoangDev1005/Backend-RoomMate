@@ -14,6 +14,8 @@ public static class DependencyInjection
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IListingService, ListingService>();
         services.AddScoped<IWardSyncService, WardSyncService>();
+        services.AddScoped<IAdminReviewService, AdminReviewService>();
+        services.AddScoped<IAdminCatalogService, AdminCatalogService>();
         return services;
     }
 }
