@@ -224,6 +224,19 @@ Quy tắc (BR-32):
 thành `Completed`. Xác nhận lịch đã quá giờ cũng chuyển ngay sang `Expired`.
 Chưa làm (cùng FR-NOTI): báo cho bên còn lại khi lịch đổi trạng thái và nhắc lịch trước 2 giờ (FR-APT-05).
 
+## Đánh giá phòng (FR-REV-01 đến FR-REV-03, BR-34, BR-35)
+
+| Endpoint | Việc |
+|---|---|
+| `GET /api/rooms/{roomId}/reviews?page=` | Không cần đăng nhập: `summary` (điểm trung bình 1 chữ số thập phân, số đánh giá, số đánh giá theo từng mức 1-5 sao) và 20 đánh giá mới nhất mỗi trang |
+| `POST /api/rooms/{roomId}/reviews` | `{ rating 1-5, comment 10-1000 ký tự }`; chỉ người có lịch xem phòng Đã diễn ra hoặc đã từng ở phòng (BR-34); mỗi người một đánh giá cho mỗi phòng |
+| `PUT /api/reviews/{id}` | Tác giả sửa trong 7 ngày kể từ khi đăng; không tự xóa được (BR-35) |
+| `POST /api/reviews/{id}/reply` | Chủ trọ của phòng trả lời một lần `{ reply }` |
+| `POST /api/admin/reviews/{id}/hide`, `.../show` | Chỉ Admin ẩn `{ reason }` hoặc hiện lại; ghi `audit_logs` |
+
+Điểm trung bình chỉ tính đánh giá đang hiển thị và được ghi lại vào `rooms.rating_average`, `rooms.rating_count` sau mỗi lần
+viết, sửa, ẩn, hiện (dùng cho sắp xếp "đánh giá cao nhất").
+
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
 
 Mọi endpoint `/api/admin/*` chỉ cho tài khoản vai trò Admin (vai trò khác nhận 403). Admin đăng nhập bằng `POST /api/auth/login`.

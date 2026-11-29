@@ -12,6 +12,8 @@ public static class AuditAction
     public const string CreateCampus = nameof(CreateCampus);
     public const string UpdateCampus = nameof(UpdateCampus);
     public const string ImportCampuses = nameof(ImportCampuses);
+    public const string HideReview = nameof(HideReview);
+    public const string ShowReview = nameof(ShowReview);
 }
 
 public static class AuditTarget
@@ -19,4 +21,5 @@ public static class AuditTarget
     public const string Room = nameof(Room);
     public const string Amenity = nameof(Amenity);
     public const string Campus = nameof(Campus);
+    public const string Review = nameof(Review);
 }
