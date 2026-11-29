@@ -493,7 +493,10 @@ public sealed class TenancyService(
             t.StartDate, t.EndDate, t.MonthlyRent, t.Deposit, t.BillingDay, t.PaymentDueDays, t.Status, MaxMembers(t), ActiveCount(t),
             members, t.TenancyMembers.FirstOrDefault(m => m.UserId == userId && m.Status != TenancyMemberStatus.Invited)?.Id, manager,
             manager && t.InviteCodeExpiresAt > now ? t.InviteCode : null, manager && t.InviteCodeExpiresAt > now ? t.InviteCodeExpiresAt : null,
-            t.Conversation?.Id, invoices.Select(ToInvoice).ToList(), t.CreatedAt);
+            t.Conversation?.Id,
+            // Hóa đơn nháp chỉ người lập thấy: chủ trọ với phòng, người đại diện với phòng tự quản (BR-59).
+            invoices.Where(i => i.Status != InvoiceStatus.Draft || (t.RoomId is null ? manager : t.LandlordId == userId)).Select(ToInvoice).ToList(),
+            t.CreatedAt);
     }
 
     private static TenancyMemberResponse ToMember(TenancyMember m, bool manager) => new(
