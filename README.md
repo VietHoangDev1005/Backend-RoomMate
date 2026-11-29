@@ -302,8 +302,52 @@ Quy tắc: số người đang ở không vượt số người ở tối đa c�
 thuê (409 `ALREADY_IN_TENANCY`); người có tài khoản vào đầu tiên tự làm người đại diện nếu chưa có ai; chỉ số điện nước đầu kỳ lưu
 khi tạo lượt thuê. Không tự gộp thành viên tạm theo số điện thoại vì số điện thoại chưa được xác minh (BR-51).
 
-Chưa làm: kiểm tra số dư chia tiền trước khi rời phòng (BR-67), làm cùng FR-SPL; hóa đơn và chi tiêu chung ở "Phòng của tôi" làm
-cùng FR-INV, FR-SPL.
+Chưa làm: kiểm tra số dư chia tiền trước khi rời phòng (BR-67) và chi tiêu chung ở "Phòng của tôi", làm cùng FR-SPL.
+
+## Hóa đơn hàng tháng (FR-INV-01 đến FR-INV-09, BR-52 đến BR-59)
+
+Kỳ hóa đơn ghi `"YYYY-MM"`. Lượt thuê của phòng: chủ trọ lập, gửi, hủy hóa đơn và xác nhận thanh toán. Phòng tự quản: người đại
+diện lập hóa đơn bằng các dòng nhập tay và tự ghi nhận đã thanh toán, không có VietQR (BR-59).
+
+| Endpoint | Việc |
+|---|---|
+| `GET /api/tenancies/{id}/meter-readings` | Chỉ số các kỳ, mới nhất trước, kèm `electricityUsage`, `waterUsage` (biểu đồ FR-INV-08) |
+| `POST /api/tenancies/{id}/meter-readings` | `{ period, electricityReading, waterReading?, electricityReplaced?: { oldFinal, newStart }, waterReplaced?, photoUrl?, confirmHighUsage? }`. Chủ trọ nhập là đã xác nhận; người đại diện phải kèm ảnh, chờ chủ trọ xác nhận |
+| `POST /api/tenancies/{id}/meter-readings/{readingId}/confirm` | Chủ trọ xác nhận chỉ số người thuê gửi |
+| `GET /api/tenancies/{id}/invoices` | Lịch sử hóa đơn (người thuê không thấy bản nháp) |
+| `POST /api/tenancies/{id}/invoices` | "Lập hóa đơn" `{ period }`: bản nháp theo chỉ số đã xác nhận và bảng giá của dãy trọ |
+| `GET /api/invoices/{id}` | Từng dòng (số cũ, số mới, đơn giá, thành tiền), các khoản thanh toán, `vietQr` (ảnh QR, số tiền còn lại, nội dung) |
+| `PUT /api/invoices/{id}` | Sửa bản nháp `{ rentAmount?, note?, items: [{ type: Other|Discount, description, amount }] }`; `items` thay mọi dòng nhập tay |
+| `POST /api/invoices/{id}/send` | Gửi: hạn trả = hôm nay + `paymentDueDays` của lượt thuê; báo cho các thành viên. Phải có tài khoản nhận tiền (409 `PAYOUT_ACCOUNT_REQUIRED`) |
+| `POST /api/invoices/{id}/cancel` | Hủy bản nháp, hoặc hóa đơn đã gửi khi chưa có khoản nào được xác nhận (BR-57) |
+| `POST /api/invoices/{id}/payments` | Thành viên báo "Tôi đã chuyển khoản" `{ amount?, proofImageUrl? }`, chờ chủ trọ xác nhận |
+| `POST /api/invoices/{id}/payments/{paymentId}/confirm` | Chủ trọ xác nhận `{ amount? }` (số thực nhận, xác nhận một phần được) |
+| `POST /api/invoices/{id}/payments/{paymentId}/reject` | Chủ trọ báo chưa nhận được |
+| `POST /api/invoices/{id}/payments/cash` | Ghi nhận tiền mặt `{ amount? }` (mặc định số còn lại); phòng tự quản dùng để đánh dấu đã trả |
+| `GET /api/landlord/income?year=` | Chủ trọ: tổng tiền hóa đơn và tiền đã thu theo từng tháng, danh sách hóa đơn còn nợ |
+
+Quy tắc:
+
+- Chỉ số mới không nhỏ hơn kỳ trước, trừ khi thay đồng hồ (nhập chỉ số cuối đồng hồ cũ và khởi điểm đồng hồ mới). Tiêu thụ hơn 3 lần
+  trung bình 3 kỳ gần nhất trả 409 `HIGH_USAGE_CONFIRMATION_REQUIRED`: hỏi lại người dùng rồi gửi lại với `confirmHighUsage = true` (BR-54).
+- Dòng hóa đơn theo bảng 12.6a: tiền phòng, điện, nước (theo m³, theo người hoặc khoán), internet, rác, gửi xe (theo phòng hoặc theo
+  người); "số người" là số thành viên chưa rời phòng tại ngày chốt. Đơn giá chép vào từng dòng lúc lập (BR-52).
+- Mỗi kỳ một hóa đơn, không tính hóa đơn đã hủy (BR-55). Đã có hóa đơn thì không sửa chỉ số kỳ đó; hủy rồi lập lại.
+- Nội dung chuyển khoản VietQR: mã phòng (chữ không dấu) + `T` + tháng năm, ví dụ `P1014F2A T112026`.
+- Job mỗi giờ: tới ngày chốt mà đã có chỉ số được xác nhận thì tự lập bản nháp (đã hủy thì không tự lập lại); quá hạn chưa trả đủ
+  thì chuyển Quá hạn; nhắc trước hạn 1 ngày, đúng ngày hạn và mỗi 3 ngày khi quá hạn, mỗi hóa đơn tối đa một lần mỗi ngày.
+
+Chưa làm: xuất hóa đơn thành ảnh (FR-INV-10, làm ở app); AI đọc số đồng hồ (FR-AI-02).
+
+## Ngôn ngữ của dữ liệu
+
+Dữ liệu hệ thống lưu tiếng Anh: giá trị trạng thái, loại, mã lỗi, mô tả dòng hóa đơn, tiêu đề và nội dung thông báo. App hiển thị
+theo ngôn ngữ người dùng (`users.language`: `Vi` hoặc `En`):
+
+- Trạng thái, loại (ví dụ `PendingReview`, `Electricity`) và mã lỗi (`error.code`): app dịch.
+- Thông báo trong app: API trả `title`, `body` theo ngôn ngữ hiện tại của người xem (đổi ngôn ngữ thì thông báo cũ cũng đổi), kèm
+  `type` và tham số trong `data` nếu app muốn tự dịch. Thông báo đẩy dựng sẵn theo ngôn ngữ người nhận vì điện thoại hiện thẳng.
+- Danh mục có hai tên (`nameVi`, `nameEn`). Tên địa danh, tên phòng, nội dung người dùng tự nhập giữ nguyên như người dùng viết.
 
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
 
