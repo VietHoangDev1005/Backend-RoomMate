@@ -44,22 +44,17 @@ public sealed class NotificationService(
         var user = await users.GetByIdAsync(userId, ct);
         if (user is null) return;   // tài khoản đã xóa: không còn ai để báo
 
-        // Dữ liệu lưu tiếng Anh; tham số của mẫu nằm trong data để dựng lại theo ngôn ngữ người xem (đổi ngôn ngữ thì thông báo cũ
-        // cũng đổi theo). Thông báo đẩy dựng sẵn theo ngôn ngữ người nhận vì điện thoại hiện thẳng, app không xử lý được.
-        var (title, body) = NotificationTemplates.Render(type, AppLanguage.En, args);
-        var stored = new Dictionary<string, string>(args);
-        foreach (var (key, value) in data) stored[key] = value;
+        var (title, body) = NotificationTemplates.Render(type, args);
         var notification = new Notification
         {
             Id = Guid.CreateVersion7(), UserId = userId, Type = type, Title = title, Body = body,
-            Data = JsonSerializer.Serialize(stored, Json), CreatedAt = Now(),
+            Data = JsonSerializer.Serialize(data, Json), CreatedAt = Now(),
         };
         notifications.Add(notification);
         await unitOfWork.SaveChangesAsync(ct);
 
-        await realtime.SendToUserAsync(userId, RealtimeEvent, ToResponse(notification, user.Language), ct);
-        var (pushTitle, pushBody) = NotificationTemplates.Render(type, user.Language, args);
-        Enqueue(user, notification.Id, type, pushTitle, pushBody, data);
+        await realtime.SendToUserAsync(userId, RealtimeEvent, ToResponse(notification), ct);
+        Enqueue(user, notification.Id, type, title, body, data);
     }
 
     public async Task PushOnlyAsync(Guid userId, string type, IReadOnlyDictionary<string, string> args, IReadOnlyDictionary<string, string> data,
@@ -67,7 +62,7 @@ public sealed class NotificationService(
     {
         var user = await users.GetByIdAsync(userId, ct);
         if (user is null) return;
-        var (title, body) = NotificationTemplates.Render(type, user.Language, args);
+        var (title, body) = NotificationTemplates.Render(type, args);
         Enqueue(user, null, type, title, body, data);
     }
 
@@ -76,8 +71,7 @@ public sealed class NotificationService(
         limit = Math.Clamp(limit, 1, MaxPageSize);
         var items = await notifications.GetPageAsync(userId, before, limit, ct);
         var unread = await notifications.CountUnreadAsync(userId, ct);
-        var language = (await users.GetByIdAsync(userId, ct))?.Language ?? AppLanguage.En;
-        return new NotificationPageResponse(items.Select(n => ToResponse(n, language)).ToList(), unread, items.Count == limit ? items[^1].Id : null);
+        return new NotificationPageResponse(items.Select(ToResponse).ToList(), unread, items.Count == limit ? items[^1].Id : null);
     }
 
     public async Task<UnreadCountResponse> GetUnreadCountAsync(Guid userId, CancellationToken ct) =>
@@ -179,19 +173,6 @@ public sealed class NotificationService(
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
 
-    /// <summary>Tiêu đề, nội dung theo ngôn ngữ người xem; thiếu tham số (thông báo cũ hoặc mẫu đã đổi) thì dùng bản tiếng Anh đã lưu.</summary>
-    private static NotificationResponse ToResponse(Notification n, string language)
-    {
-        JsonElement? data = n.Data is null ? null : JsonDocument.Parse(n.Data).RootElement.Clone();
-        var (title, body) = (n.Title, n.Body);
-        if (language != AppLanguage.En && NotificationTemplates.Has(n.Type))
-        {
-            var args = data is { ValueKind: JsonValueKind.Object } d
-                ? d.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.String).ToDictionary(p => p.Name, p => p.Value.GetString()!)
-                : [];
-            var rendered = NotificationTemplates.Render(n.Type, language, args);
-            if (!rendered.Title.Contains('{') && !rendered.Body.Contains('{')) (title, body) = rendered;
-        }
-        return new NotificationResponse(n.Id, n.Type, title, body, data, n.ReadAt, n.CreatedAt);
-    }
+    private static NotificationResponse ToResponse(Notification n) => new(
+        n.Id, n.Type, n.Title, n.Body, n.Data is null ? null : JsonDocument.Parse(n.Data).RootElement.Clone(), n.ReadAt, n.CreatedAt);
 }

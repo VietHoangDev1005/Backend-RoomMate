@@ -24,7 +24,7 @@ public sealed class AdminCatalogService(
     public const int MaxImportRows = 2000;
 
     private static readonly string[] ImportHeader =
-        ["school_name", "school_short_name", "school_name_en", "campus_name", "address", "ward_code", "latitude", "longitude"];
+        ["school_name", "school_short_name", "campus_name", "address", "ward_code", "latitude", "longitude"];
 
     // ----- Tiện ích -----
 
@@ -142,13 +142,13 @@ public sealed class AdminCatalogService(
             var line = $"row{i + 1}";
             if (cells.Length != ImportHeader.Length) { errors[line] = [$"Expected {ImportHeader.Length} columns, found {cells.Length}."]; continue; }
 
-            var lat = double.TryParse(cells[6], NumberStyles.Float, CultureInfo.InvariantCulture, out var la) ? la : (double?)null;
-            var lon = double.TryParse(cells[7], NumberStyles.Float, CultureInfo.InvariantCulture, out var lo) ? lo : (double?)null;
+            var lat = double.TryParse(cells[5], NumberStyles.Float, CultureInfo.InvariantCulture, out var la) ? la : (double?)null;
+            var lon = double.TryParse(cells[6], NumberStyles.Float, CultureInfo.InvariantCulture, out var lo) ? lo : (double?)null;
             try
             {
                 // WardId tạm = 0, gán sau khi tra mã xã/phường.
-                var campus = AdminValidator.ValidateCampus(new CampusRequest(cells[0], cells[1], cells[2], null, cells[3], cells[4], 0, lat, lon));
-                parsed.Add((campus, cells[5].Trim()));
+                var campus = AdminValidator.ValidateCampus(new CampusRequest(cells[0], cells[1], null, cells[2], cells[3], 0, lat, lon));
+                parsed.Add((campus, cells[4].Trim()));
             }
             catch (AppException ex) when (ex.Errors is not null)
             {
@@ -226,8 +226,7 @@ public sealed class AdminCatalogService(
 
     private static void Apply(Amenity a, ValidAmenity v)
     {
-        a.NameVi = v.NameVi;
-        a.NameEn = v.NameEn;
+        a.Name = v.Name;
         a.Icon = v.Icon;
         a.SortOrder = v.SortOrder;
     }
@@ -236,7 +235,6 @@ public sealed class AdminCatalogService(
     {
         c.SchoolName = v.SchoolName;
         c.SchoolShortName = v.SchoolShortName;
-        c.SchoolNameEn = v.SchoolNameEn;
         c.SchoolLogoUrl = v.SchoolLogoUrl;
         c.Name = v.Name;
         c.Address = v.Address;
@@ -262,9 +260,9 @@ public sealed class AdminCatalogService(
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
 
-    internal static AdminAmenityResponse ToResponse(Amenity a) => new(a.Id, a.Code, a.NameVi, a.NameEn, a.Icon, a.SortOrder, a.IsHidden);
+    internal static AdminAmenityResponse ToResponse(Amenity a) => new(a.Id, a.Code, a.Name, a.Icon, a.SortOrder, a.IsHidden);
 
     internal static CampusResponse ToResponse(Campus c) => new(
-        c.Id, c.SchoolName, c.SchoolShortName, c.SchoolNameEn, c.SchoolLogoUrl, c.Name, c.Address,
+        c.Id, c.SchoolName, c.SchoolShortName, c.SchoolLogoUrl, c.Name, c.Address,
         c.WardId, c.Ward.Name, c.Ward.ProvinceName, c.Location.Y, c.Location.X, c.IsHidden);
 }

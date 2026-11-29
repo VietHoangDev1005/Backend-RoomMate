@@ -33,7 +33,6 @@ public sealed class UserAccountTests(ApiFactory api) : ApiTestBase(api)
             avatarUrl = "https://res.cloudinary.com/demo/image/upload/avatar.jpg",
             gender = "female",
             dateOfBirth = "2004-05-10",
-            language = "vi",
             campusId,
         }, token);
 
@@ -43,7 +42,6 @@ public sealed class UserAccountTests(ApiFactory api) : ApiTestBase(api)
         Assert.Equal("+84" + phone[1..], body.GetProperty("phone").GetString());
         Assert.Equal("Female", body.GetProperty("gender").GetString());
         Assert.Equal("2004-05-10", body.GetProperty("dateOfBirth").GetString());
-        Assert.Equal("Vi", body.GetProperty("language").GetString());
         Assert.Equal("Trường Đại học Bách khoa", body.GetProperty("campus").GetProperty("schoolName").GetString());
         Assert.False(body.GetProperty("hasPayoutAccount").GetBoolean());
     }
@@ -61,11 +59,10 @@ public sealed class UserAccountTests(ApiFactory api) : ApiTestBase(api)
             avatarUrl = "http://insecure.example.com/a.jpg",
             gender = "unknown",
             dateOfBirth = tomorrow,
-            language = "fr",
         }, token), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
 
         var errors = body.GetProperty("errors");
-        foreach (var field in new[] { "fullName", "phone", "avatarUrl", "gender", "dateOfBirth", "language" })
+        foreach (var field in new[] { "fullName", "phone", "avatarUrl", "gender", "dateOfBirth" })
             Assert.True(errors.TryGetProperty(field, out _), $"missing error for {field}");
     }
 
@@ -78,7 +75,6 @@ public sealed class UserAccountTests(ApiFactory api) : ApiTestBase(api)
         {
             fullName = "Chủ trọ",
             phone = "",
-            language = "En",
             campusId = await CreateCampus(hidden: false),
         }, token), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
 
@@ -93,9 +89,9 @@ public sealed class UserAccountTests(ApiFactory api) : ApiTestBase(api)
         await CreateVerifiedAccount(NewEmail(), takenPhone, "Landlord");
         var token = AccessOf(await CreateVerifiedAccount(NewEmail()));
 
-        await AssertError(await Send(HttpMethod.Put, Me, new { fullName = "A", phone = takenPhone, language = "En" }, token),
+        await AssertError(await Send(HttpMethod.Put, Me, new { fullName = "A", phone = takenPhone }, token),
             HttpStatusCode.Conflict, "PHONE_ALREADY_REGISTERED");
-        await AssertError(await Send(HttpMethod.Put, Me, new { fullName = "A", language = "En", campusId = await CreateCampus(hidden: true) }, token),
+        await AssertError(await Send(HttpMethod.Put, Me, new { fullName = "A", campusId = await CreateCampus(hidden: true) }, token),
             HttpStatusCode.BadRequest, "VALIDATION_FAILED");
     }
 

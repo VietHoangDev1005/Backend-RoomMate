@@ -15,8 +15,6 @@ public partial class Campus
 
     public string? SchoolShortName { get; set; }
 
-    public string? SchoolNameEn { get; set; }
-
     public string? SchoolLogoUrl { get; set; }
 
     public string Name { get; set; } = null!;

@@ -7,7 +7,7 @@ using RoomMate.Domain.Exceptions;
 namespace RoomMate.Application.Validators;
 
 /// <summary>Dữ liệu đăng ký đã kiểm tra và chuẩn hóa.</summary>
-public record ValidRegistration(string Role, string Email, string Password, string FullName, string? Phone, string Language);
+public record ValidRegistration(string Role, string Email, string Password, string FullName, string? Phone);
 
 /// <summary>Kiểm tra đầu vào của đăng ký và OTP (BR-01, BR-02, BR-05). Lỗi trả 400 kèm danh sách theo trường.</summary>
 public static partial class AuthValidator
@@ -47,16 +47,10 @@ public static partial class AuthValidator
                 errors["phone"] = ["Phone number must be a valid Vietnamese mobile number (10 digits starting with 03, 05, 07, 08 or 09)."];
         }
 
-        string? language = null;
-        if (string.IsNullOrWhiteSpace(request.Language)) language = AppLanguage.En;
-        else if (string.Equals(request.Language.Trim(), AppLanguage.En, StringComparison.OrdinalIgnoreCase)) language = AppLanguage.En;
-        else if (string.Equals(request.Language.Trim(), AppLanguage.Vi, StringComparison.OrdinalIgnoreCase)) language = AppLanguage.Vi;
-        else errors["language"] = ["Language must be either 'En' or 'Vi'."];
-
         if (!request.AcceptTerms) errors["acceptTerms"] = ["You must accept the Terms of Service and Privacy Policy."];
 
         ThrowIfAny(errors);
-        return new ValidRegistration(role!, email!, password, fullName, phone, language!);
+        return new ValidRegistration(role!, email!, password, fullName, phone);
     }
 
     public static string ValidateEmailOnly(string? email)

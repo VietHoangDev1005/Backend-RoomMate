@@ -40,7 +40,7 @@ public interface IAdminCatalogService
     Task<CampusResponse> SetCampusHiddenAsync(Guid adminId, Guid id, bool hidden, CancellationToken ct);
 
     /// <summary>
-    /// CSV có dòng tiêu đề: school_name, school_short_name, school_name_en, campus_name, address, ward_code, latitude, longitude.
+    /// CSV có dòng tiêu đề: school_name, school_short_name, campus_name, address, ward_code, latitude, longitude.
     /// Khớp cơ sở đã có theo tên trường + tên cơ sở (không phân biệt hoa thường) thì cập nhật, không có thì thêm.
     /// Một dòng sai là bỏ cả file (400 kèm số dòng).
     /// </summary>

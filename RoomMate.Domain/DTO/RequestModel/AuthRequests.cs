@@ -7,7 +7,6 @@ public record RegisterRequest(
     string? Password,
     string? FullName,
     string? Phone,
-    string? Language,
     bool AcceptTerms);
 
 public record ResendOtpRequest(string? Email);
@@ -34,4 +33,4 @@ public record ChangePasswordRequest(string? CurrentPassword, string? NewPassword
 /// FR-AUTH-10: đăng nhập bằng Google (Token = ID token) hoặc Facebook (Token = access token) lấy từ SDK trên app/web.
 /// Lần đầu chưa có tài khoản: gửi kèm Role (Tenant/Landlord), Phone (bắt buộc với Landlord), AcceptTerms = true để tạo tài khoản.
 /// </summary>
-public record ExternalLoginRequest(string? Token, string? Role, string? Phone, string? Language, bool AcceptTerms);
+public record ExternalLoginRequest(string? Token, string? Role, string? Phone, bool AcceptTerms);

@@ -29,7 +29,6 @@ public sealed class InvoiceService(
     /// <summary>BR-54: tiêu thụ hơn 3 lần trung bình 3 kỳ gần nhất thì hỏi lại.</summary>
     public const int HighUsageFactor = 3, HighUsagePeriods = 3;
 
-    private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
     private static readonly string[] Payable = [InvoiceStatus.Sent, InvoiceStatus.PartiallyPaid, InvoiceStatus.Overdue];
     private static readonly string[] RoomManualTypes = [InvoiceItemType.Other, InvoiceItemType.Discount];
     private static readonly string[] SelfManagedManualTypes =
@@ -595,7 +594,7 @@ public sealed class InvoiceService(
 
     private static Dictionary<string, string> Args(Tenancy tenancy, Invoice invoice, long amount) => new()
     {
-        ["room"] = tenancy.DisplayName, ["period"] = invoice.Period.ToString("MM/yyyy"), ["amount"] = amount.ToString("N0", Vi),
+        ["room"] = tenancy.DisplayName, ["period"] = invoice.Period.ToString("MM/yyyy"), ["amount"] = amount.ToString("N0", CultureInfo.InvariantCulture),
         ["due"] = invoice.DueDate?.ToString("dd/MM/yyyy") ?? "",
     };
 

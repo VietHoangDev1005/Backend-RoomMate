@@ -7,7 +7,6 @@ public record UpdateProfileRequest(
     string? AvatarUrl,
     string? Gender,
     DateOnly? DateOfBirth,
-    string? Language,
     Guid? CampusId);
 
 /// <summary>FR-AUTH-07: tài khoản nhận tiền để sinh mã VietQR.</summary>

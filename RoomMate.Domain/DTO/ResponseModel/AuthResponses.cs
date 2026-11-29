@@ -14,7 +14,6 @@ public record UserResponse(
     string Email,
     string FullName,
     string? Phone,
-    string Language,
     bool IsVerified);
 
 /// <summary>Xác minh thành công thì đăng nhập luôn (mục 3 của SRS).</summary>

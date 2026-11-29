@@ -32,8 +32,6 @@ public partial class User
 
     public DateOnly? DateOfBirth { get; set; }
 
-    public string Language { get; set; } = null!;
-
     public Guid? CampusId { get; set; }
 
     public string? BankBin { get; set; }
@@ -68,20 +66,26 @@ public partial class User
 
     public DateTime? LastLoginAt { get; set; }
 
-    public DateTime CreatedAt { get; set; }
-
-    public DateTime UpdatedAt { get; set; }
-
-    public DateTime? DeletedAt { get; set; }
-
     /// <summary>
     /// Các loại thông báo đẩy người dùng đã tắt (FR-NOTI-03); thông báo trong app vẫn lưu.
     /// </summary>
     public List<string> MutedPushTypes { get; set; } = null!;
 
+    /// <summary>
+    /// Mã người dùng Google (claim sub của ID token) - FR-AUTH-10.
+    /// </summary>
     public string? GoogleId { get; set; }
 
+    /// <summary>
+    /// Mã người dùng Facebook của app (user_id trong debug_token) - FR-AUTH-10.
+    /// </summary>
     public string? FacebookId { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public DateTime UpdatedAt { get; set; }
+
+    public DateTime? DeletedAt { get; set; }
 
     public virtual ICollection<Appointment> AppointmentCancelledBies { get; set; } = new List<Appointment>();
 
