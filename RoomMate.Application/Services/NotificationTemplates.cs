@@ -29,6 +29,18 @@ public static class NotificationTemplates
             "Listing approved", "\"{room}\" is now visible to tenants."),
         [NotificationType.ListingRejected] = ("Tin bị từ chối", "\"{room}\" chưa được duyệt: {reason}. Sửa tin để gửi duyệt lại.",
             "Listing rejected", "\"{room}\" was not approved: {reason}. Edit it to resubmit."),
+        [NotificationType.MeterReadingSubmitted] = ("Chỉ số điện nước mới", "\"{room}\" đã gửi chỉ số kỳ {period}, chờ bạn xác nhận.",
+            "New meter reading", "\"{room}\" sent the {period} meter reading for you to confirm."),
+        [NotificationType.InvoiceSent] = ("Hóa đơn mới", "Hóa đơn kỳ {period} của \"{room}\": {amount} đ, hạn {due}.",
+            "New invoice", "The {period} invoice for \"{room}\" is {amount} VND, due {due}."),
+        [NotificationType.InvoiceReminder] = ("Nhắc thanh toán", "Hóa đơn kỳ {period} của \"{room}\" còn {amount} đ, hạn {due}.",
+            "Payment reminder", "The {period} invoice for \"{room}\" has {amount} VND left, due {due}."),
+        [NotificationType.PaymentSubmitted] = ("Người thuê báo đã chuyển khoản", "\"{room}\" báo đã chuyển {amount} đ cho hóa đơn kỳ {period}.",
+            "Payment reported", "\"{room}\" reported a {amount} VND transfer for the {period} invoice."),
+        [NotificationType.PaymentConfirmed] = ("Đã xác nhận thanh toán", "Chủ trọ đã nhận {amount} đ cho hóa đơn kỳ {period} của \"{room}\".",
+            "Payment confirmed", "The landlord received {amount} VND for the {period} invoice of \"{room}\"."),
+        [NotificationType.PaymentRejected] = ("Thanh toán chưa được xác nhận", "Chủ trọ chưa nhận được {amount} đ cho hóa đơn kỳ {period} của \"{room}\".",
+            "Payment not confirmed", "The landlord did not receive {amount} VND for the {period} invoice of \"{room}\"."),
         [NotificationType.TenancyInvitation] = ("Lời mời vào phòng", "{name} mời bạn vào phòng \"{room}\".",
             "Room invitation", "{name} invited you to join \"{room}\"."),
         [NotificationType.AccountLocked] = ("Tài khoản bị khóa", "Tài khoản của bạn đã bị khóa: {reason}",
@@ -46,6 +58,8 @@ public static class NotificationTemplates
     };
 
     /// <summary>Tiêu đề và nội dung đã chèn giá trị; "time" là thời điểm UTC dạng ISO 8601.</summary>
+    public static bool Has(string type) => Templates.ContainsKey(type);
+
     public static (string Title, string Body) Render(string type, string language, IReadOnlyDictionary<string, string> args)
     {
         var t = Templates[type];
