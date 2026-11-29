@@ -30,6 +30,11 @@ public partial class Invoice
 
     public DateTime? CancelledAt { get; set; }
 
+    /// <summary>
+    /// Ngày (giờ Việt Nam) đã gửi nhắc hạn gần nhất - FR-INV-07.
+    /// </summary>
+    public DateOnly? LastReminderDate { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }
@@ -40,7 +45,7 @@ public partial class Invoice
 
     public virtual ICollection<InvoicePayment> InvoicePayments { get; set; } = new List<InvoicePayment>();
 
-    public virtual SharedExpense? SharedExpense { get; set; }
+    public virtual ICollection<SharedExpense> SharedExpenses { get; set; } = new List<SharedExpense>();
 
     public virtual Tenancy Tenancy { get; set; } = null!;
 }

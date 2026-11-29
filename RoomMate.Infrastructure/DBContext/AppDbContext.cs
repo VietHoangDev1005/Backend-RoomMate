@@ -42,8 +42,6 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
-    public virtual DbSet<OtpCode> OtpCodes { get; set; }
-
     public virtual DbSet<PaymentWebhookLog> PaymentWebhookLogs { get; set; }
 
     public virtual DbSet<Property> Properties { get; set; }
@@ -77,32 +75,16 @@ public partial class AppDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder
-            .HasPostgresEnum("auth", "aal_level", new[] { "aal1", "aal2", "aal3" })
-            .HasPostgresEnum("auth", "code_challenge_method", new[] { "s256", "plain" })
-            .HasPostgresEnum("auth", "factor_status", new[] { "unverified", "verified" })
-            .HasPostgresEnum("auth", "factor_type", new[] { "totp", "webauthn", "phone", "recovery_code" })
-            .HasPostgresEnum("auth", "oauth_authorization_status", new[] { "pending", "approved", "denied", "expired" })
-            .HasPostgresEnum("auth", "oauth_client_type", new[] { "public", "confidential" })
-            .HasPostgresEnum("auth", "oauth_registration_type", new[] { "dynamic", "manual" })
-            .HasPostgresEnum("auth", "oauth_response_type", new[] { "code" })
-            .HasPostgresEnum("auth", "one_time_token_type", new[] { "confirmation_token", "reauthentication_token", "recovery_token", "email_change_token_new", "email_change_token_current", "phone_change_token" })
-            .HasPostgresEnum("realtime", "action", new[] { "INSERT", "UPDATE", "DELETE", "TRUNCATE", "ERROR" })
-            .HasPostgresEnum("realtime", "equality_op", new[] { "eq", "neq", "lt", "lte", "gt", "gte", "in", "like", "ilike", "is", "match", "imatch", "isdistinct" })
-            .HasPostgresEnum("storage", "buckettype", new[] { "STANDARD", "ANALYTICS", "VECTOR" })
-            .HasPostgresExtension("extensions", "pg_stat_statements")
-            .HasPostgresExtension("extensions", "pgcrypto")
-            .HasPostgresExtension("extensions", "uuid-ossp")
             .HasPostgresExtension("citext")
             .HasPostgresExtension("pg_trgm")
             .HasPostgresExtension("postgis")
-            .HasPostgresExtension("unaccent")
-            .HasPostgresExtension("vault", "supabase_vault");
+            .HasPostgresExtension("unaccent");
 
         modelBuilder.Entity<Amenity>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("amenities_pkey");
 
-            entity.ToTable("amenities", tb => tb.HasComment("Danh mục tiện ích, tên hai ngôn ngữ (NFR-16). Chỉ ẩn, không xóa (BR-83) vì rooms.amenity_ids trỏ tới."));
+            entity.ToTable("amenities", tb => tb.HasComment("Danh mục tiện ích, tên tiếng Anh. Chỉ ẩn, không xóa (BR-83) vì rooms.amenity_ids trỏ tới."));
 
             entity.HasIndex(e => e.Code, "amenities_code_key").IsUnique();
 
@@ -114,12 +96,9 @@ public partial class AppDbContext : DbContext
                 .HasMaxLength(50)
                 .HasColumnName("icon");
             entity.Property(e => e.IsHidden).HasColumnName("is_hidden");
-            entity.Property(e => e.NameEn)
+            entity.Property(e => e.Name)
                 .HasMaxLength(100)
-                .HasColumnName("name_en");
-            entity.Property(e => e.NameVi)
-                .HasMaxLength(100)
-                .HasColumnName("name_vi");
+                .HasColumnName("name");
             entity.Property(e => e.SortOrder).HasColumnName("sort_order");
         });
 
@@ -321,9 +300,6 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.SchoolName)
                 .HasMaxLength(200)
                 .HasColumnName("school_name");
-            entity.Property(e => e.SchoolNameEn)
-                .HasMaxLength(200)
-                .HasColumnName("school_name_en");
             entity.Property(e => e.SchoolShortName)
                 .HasMaxLength(50)
                 .HasColumnName("school_short_name");
@@ -533,6 +509,8 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.Status, e.DueDate }, "ix_invoices_status_due");
 
+            entity.HasIndex(e => new { e.TenancyId, e.Period }, "ix_invoices_tenancy_period");
+
             entity.HasIndex(e => new { e.TenancyId, e.Period }, "ux_invoices_one_per_period")
                 .IsUnique()
                 .HasFilter("((status)::text <> 'Cancelled'::text)");
@@ -546,6 +524,9 @@ public partial class AppDbContext : DbContext
                 .HasColumnName("created_at");
             entity.Property(e => e.CreatedById).HasColumnName("created_by_id");
             entity.Property(e => e.DueDate).HasColumnName("due_date");
+            entity.Property(e => e.LastReminderDate)
+                .HasComment("Ngày (giờ Việt Nam) đã gửi nhắc hạn gần nhất - FR-INV-07.")
+                .HasColumnName("last_reminder_date");
             entity.Property(e => e.Note)
                 .HasMaxLength(1000)
                 .HasColumnName("note");
@@ -694,7 +675,9 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("meter_readings", tb => tb.HasComment("Chỉ số đồng hồ theo kỳ - BR-54. Chỉ số người thuê gửi (PendingConfirmation) chỉ dùng sau khi chủ trọ xác nhận."));
 
-            entity.HasIndex(e => e.TenancyId, "ux_meter_readings_initial")
+            entity.HasIndex(e => new { e.TenancyId, e.Period }, "ix_meter_readings_tenancy_period");
+
+            entity.HasIndex(e => new { e.TenancyId, e.IsInitial }, "ux_meter_readings_initial")
                 .IsUnique()
                 .HasFilter("is_initial");
 
@@ -742,8 +725,8 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("meter_readings_submitted_by_id_fkey");
 
-            entity.HasOne(d => d.Tenancy).WithOne(p => p.MeterReading)
-                .HasForeignKey<MeterReading>(d => d.TenancyId)
+            entity.HasOne(d => d.Tenancy).WithMany(p => p.MeterReadings)
+                .HasForeignKey(d => d.TenancyId)
                 .HasConstraintName("meter_readings_tenancy_id_fkey");
         });
 
@@ -781,52 +764,6 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.User).WithMany(p => p.Notifications)
                 .HasForeignKey(d => d.UserId)
                 .HasConstraintName("notifications_user_id_fkey");
-        });
-
-        modelBuilder.Entity<OtpCode>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("otp_codes_pkey");
-
-            entity.ToTable("otp_codes", tb => tb.HasComment("Mỗi dòng là một lần gửi OTP qua email. Mã 6 số, lưu dạng băm, hiệu lực 1 phút; chỉ mã mới nhất có hiệu lực. Gửi lại cách nhau tối thiểu 60 giây."));
-
-            entity.HasIndex(e => new { e.Email, e.Purpose, e.CreatedAt }, "ix_otp_codes_email");
-
-            entity.HasIndex(e => new { e.RequestIp, e.CreatedAt }, "ix_otp_codes_request_ip");
-
-            entity.Property(e => e.Id)
-                .HasDefaultValueSql("uuidv7()")
-                .HasColumnName("id");
-            entity.Property(e => e.CodeHash)
-                .HasMaxLength(256)
-                .HasColumnName("code_hash");
-            entity.Property(e => e.ConsumedAt).HasColumnName("consumed_at");
-            entity.Property(e => e.CreatedAt)
-                .HasDefaultValueSql("now()")
-                .HasColumnName("created_at");
-            entity.Property(e => e.Email)
-                .HasColumnType("citext")
-                .HasColumnName("email");
-            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
-            entity.Property(e => e.FailedAttempts)
-                .HasComment("Nhập sai mã này 5 lần thì mã hết hiệu lực, phải gửi lại.")
-                .HasColumnName("failed_attempts");
-            entity.Property(e => e.LockedAt)
-                .HasComment("Gửi 5 lần mà chưa xác minh: email bị khóa gửi OTP 24 giờ tính từ mốc này (đăng ký: bản ghi chưa xác minh bị xóa). Job dọn OTP xóa dòng có coalesce(locked_at, created_at) quá 24 giờ.")
-                .HasColumnName("locked_at");
-            entity.Property(e => e.Purpose)
-                .HasMaxLength(16)
-                .HasColumnName("purpose");
-            entity.Property(e => e.RequestIp)
-                .HasMaxLength(45)
-                .HasColumnName("request_ip");
-            entity.Property(e => e.UserId)
-                .HasComment("SET NULL khi tài khoản bị xóa: dòng OTP phải còn để đếm số lần gửi và giữ mốc khóa 24 giờ.")
-                .HasColumnName("user_id");
-
-            entity.HasOne(d => d.User).WithMany(p => p.OtpCodes)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("otp_codes_user_id_fkey");
         });
 
         modelBuilder.Entity<PaymentWebhookLog>(entity =>
@@ -1350,7 +1287,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.TenancyId, e.ExpenseDate }, "ix_shared_expenses_tenancy");
 
-            entity.HasIndex(e => e.InvoiceId, "ux_shared_expenses_one_per_invoice")
+            entity.HasIndex(e => new { e.InvoiceId, e.Kind }, "ux_shared_expenses_one_per_invoice")
                 .IsUnique()
                 .HasFilter("((invoice_id IS NOT NULL) AND (deleted_at IS NULL))");
 
@@ -1399,8 +1336,8 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("shared_expenses_created_by_id_fkey");
 
-            entity.HasOne(d => d.Invoice).WithOne(p => p.SharedExpense)
-                .HasForeignKey<SharedExpense>(d => d.InvoiceId)
+            entity.HasOne(d => d.Invoice).WithMany(p => p.SharedExpenses)
+                .HasForeignKey(d => d.InvoiceId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("shared_expenses_invoice_id_fkey");
 
@@ -1427,7 +1364,7 @@ public partial class AppDbContext : DbContext
                 .IsUnique()
                 .HasFilter("(invite_code IS NOT NULL)");
 
-            entity.HasIndex(e => e.RoomId, "ux_tenancies_one_active_per_room")
+            entity.HasIndex(e => new { e.RoomId, e.Status }, "ux_tenancies_one_active_per_room")
                 .IsUnique()
                 .HasFilter("(((status)::text = 'Active'::text) AND (room_id IS NOT NULL))");
 
@@ -1478,8 +1415,8 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancies_landlord_id_fkey");
 
-            entity.HasOne(d => d.Room).WithOne(p => p.Tenancy)
-                .HasForeignKey<Tenancy>(d => d.RoomId)
+            entity.HasOne(d => d.Room).WithMany(p => p.Tenancies)
+                .HasForeignKey(d => d.RoomId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancies_room_id_fkey");
         });
@@ -1494,11 +1431,11 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.TenancyId, "ix_tenancy_members_tenancy_id");
 
-            entity.HasIndex(e => e.UserId, "ux_tenancy_members_one_active_tenancy")
+            entity.HasIndex(e => new { e.UserId, e.Status }, "ux_tenancy_members_one_active_tenancy")
                 .IsUnique()
                 .HasFilter("((user_id IS NOT NULL) AND ((status)::text = 'Active'::text))");
 
-            entity.HasIndex(e => e.TenancyId, "ux_tenancy_members_one_representative")
+            entity.HasIndex(e => new { e.TenancyId, e.IsRepresentative }, "ux_tenancy_members_one_representative")
                 .IsUnique()
                 .HasFilter("(is_representative AND ((status)::text = 'Active'::text))");
 
@@ -1537,12 +1474,12 @@ public partial class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancy_members_invited_by_id_fkey");
 
-            entity.HasOne(d => d.Tenancy).WithOne(p => p.TenancyMember)
-                .HasForeignKey<TenancyMember>(d => d.TenancyId)
+            entity.HasOne(d => d.Tenancy).WithMany(p => p.TenancyMembers)
+                .HasForeignKey(d => d.TenancyId)
                 .HasConstraintName("tenancy_members_tenancy_id_fkey");
 
-            entity.HasOne(d => d.User).WithOne(p => p.TenancyMemberUser)
-                .HasForeignKey<TenancyMember>(d => d.UserId)
+            entity.HasOne(d => d.User).WithMany(p => p.TenancyMemberUsers)
+                .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("tenancy_members_user_id_fkey");
         });
@@ -1558,6 +1495,14 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => e.Email, "ux_users_email")
                 .IsUnique()
                 .HasFilter("(deleted_at IS NULL)");
+
+            entity.HasIndex(e => e.FacebookId, "ux_users_facebook_id")
+                .IsUnique()
+                .HasFilter("(facebook_id IS NOT NULL)");
+
+            entity.HasIndex(e => e.GoogleId, "ux_users_google_id")
+                .IsUnique()
+                .HasFilter("(google_id IS NOT NULL)");
 
             entity.HasIndex(e => e.Phone, "ux_users_phone")
                 .IsUnique()
@@ -1591,6 +1536,10 @@ public partial class AppDbContext : DbContext
                 .HasComment("Duy nhất trong các tài khoản chưa xóa, không phân biệt hoa thường. Xóa tài khoản thì 24 giờ sau mới đăng ký lại được (kiểm tra ở service).")
                 .HasColumnType("citext")
                 .HasColumnName("email");
+            entity.Property(e => e.FacebookId)
+                .HasMaxLength(64)
+                .HasComment("Mã người dùng Facebook của app (user_id trong debug_token) - FR-AUTH-10.")
+                .HasColumnName("facebook_id");
             entity.Property(e => e.FailedLoginCount)
                 .HasComment("Đăng nhập sai liên tiếp; đủ 5 lần thì khóa đăng nhập 15 phút (login_locked_until) - BR-05.")
                 .HasColumnName("failed_login_count");
@@ -1600,19 +1549,23 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Gender)
                 .HasMaxLength(16)
                 .HasColumnName("gender");
+            entity.Property(e => e.GoogleId)
+                .HasMaxLength(64)
+                .HasComment("Mã người dùng Google (claim sub của ID token) - FR-AUTH-10.")
+                .HasColumnName("google_id");
             entity.Property(e => e.IsVerified)
                 .HasComment("false đến khi nhập đúng OTP đăng ký; tài khoản false quá 12 giờ bị job xóa hẳn - BR-09.")
                 .HasColumnName("is_verified");
-            entity.Property(e => e.Language)
-                .HasMaxLength(16)
-                .HasDefaultValueSql("'Vi'::character varying")
-                .HasColumnName("language");
             entity.Property(e => e.LastLoginAt).HasColumnName("last_login_at");
             entity.Property(e => e.LockReason)
                 .HasMaxLength(500)
                 .HasColumnName("lock_reason");
             entity.Property(e => e.LockedAt).HasColumnName("locked_at");
             entity.Property(e => e.LoginLockedUntil).HasColumnName("login_locked_until");
+            entity.Property(e => e.MutedPushTypes)
+                .HasDefaultValueSql("'{}'::text[]")
+                .HasComment("Các loại thông báo đẩy người dùng đã tắt (FR-NOTI-03); thông báo trong app vẫn lưu.")
+                .HasColumnName("muted_push_types");
             entity.Property(e => e.PasswordHash)
                 .HasMaxLength(256)
                 .HasColumnName("password_hash");
@@ -1669,15 +1622,18 @@ public partial class AppDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("wards_pkey");
 
-            entity.ToTable("wards", tb => tb.HasComment("Xã/phường/đặc khu, kèm tỉnh/thành (địa giới 2 cấp từ 01/07/2025), import từ CSV - FR-ADM-07."));
+            entity.ToTable("wards", tb => tb.HasComment("Xã/phường/đặc khu, kèm tỉnh/thành (địa giới 2 cấp từ 01/07/2025), đồng bộ từ provinces.open-api.vn theo mã của Quyết định 19/2025/QĐ-TTg."));
 
             entity.HasIndex(e => e.ProvinceCode, "ix_wards_province_code");
+
+            entity.HasIndex(e => e.ReplacedById, "ix_wards_replaced_by_id");
 
             entity.HasIndex(e => e.Code, "wards_code_key").IsUnique();
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.Code)
                 .HasMaxLength(10)
+                .HasComment("Mã đơn vị hành chính cấp xã do Nhà nước ban hành; khóa để đồng bộ.")
                 .HasColumnName("code");
             entity.Property(e => e.Kind)
                 .HasMaxLength(16)
@@ -1694,6 +1650,17 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.ProvinceName)
                 .HasMaxLength(100)
                 .HasColumnName("province_name");
+            entity.Property(e => e.ReplacedById)
+                .HasComment("Xã/phường mới tiếp nhận xã/phường đã ngừng; null nếu chưa xác định được (Admin xem log đồng bộ).")
+                .HasColumnName("replaced_by_id");
+            entity.Property(e => e.RetiredAt)
+                .HasComment("Thời điểm xã/phường không còn trong danh mục (bị sáp nhập hoặc giải thể); null = đang dùng.")
+                .HasColumnName("retired_at");
+
+            entity.HasOne(d => d.ReplacedBy).WithMany(p => p.InverseReplacedBy)
+                .HasForeignKey(d => d.ReplacedById)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("wards_replaced_by_id_fkey");
         });
 
         OnModelCreatingPartial(modelBuilder);

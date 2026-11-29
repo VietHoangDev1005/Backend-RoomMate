@@ -106,5 +106,5 @@ public partial class Room
 
     public virtual ICollection<RoommateProfile> RoommateProfiles { get; set; } = new List<RoommateProfile>();
 
-    public virtual Tenancy? Tenancy { get; set; }
+    public virtual ICollection<Tenancy> Tenancies { get; set; } = new List<Tenancy>();
 }

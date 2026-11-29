@@ -7,7 +7,7 @@
 \echo '== 1. Extension =='
 SELECT extname, extversion FROM pg_extension WHERE extname IN ('postgis', 'citext', 'unaccent', 'pg_trgm') ORDER BY extname;
 
-\echo '== 2. Số bảng nghiệp vụ (kỳ vọng 31) =='
+\echo '== 2. Số bảng nghiệp vụ (kỳ vọng 30) =='
 SELECT count(*) AS business_tables FROM information_schema.tables
 WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'spatial_ref_sys';
 
@@ -56,17 +56,7 @@ SELECT name FROM properties WHERE public.f_search_vector(name || ' ' || address_
 SELECT school_name, round(similarity(public.f_unaccent(lower(school_name)), 'bach khoa')::numeric, 2) AS score
 FROM campuses WHERE public.f_unaccent(lower(school_name)) % 'bach khoa';
 
-\echo '== 8. Xóa tài khoản chưa xác minh: dòng OTP vẫn còn (để giữ bộ đếm và mốc khóa 24 giờ) =='
-INSERT INTO users (id, role, email, password_hash, full_name, terms_accepted_at)
-VALUES ('00000000-0000-7000-8000-000000000009', 'Tenant', 'spam@example.com', 'x', 'Chưa xác minh', now());
-INSERT INTO otp_codes (email, user_id, purpose, code_hash, expires_at)
-SELECT 'spam@example.com', '00000000-0000-7000-8000-000000000009', 'Register', 'h', now() + interval '1 minute' FROM generate_series(1, 5);
-UPDATE otp_codes SET locked_at = now() WHERE id = (SELECT id FROM otp_codes WHERE email = 'spam@example.com' ORDER BY id DESC LIMIT 1);
-DELETE FROM users WHERE id = '00000000-0000-7000-8000-000000000009';
-SELECT count(*) AS otp_rows_left, count(locked_at) AS lock_rows, bool_and(user_id IS NULL) AS user_id_cleared
-FROM otp_codes WHERE email = 'spam@example.com';
-
-\echo '== 9. Kết thúc lượt thuê: trigger cho thành viên rời phòng, người đó vào được lượt thuê mới =='
+\echo '== 8. Kết thúc lượt thuê: trigger cho thành viên rời phòng, người đó vào được lượt thuê mới =='
 INSERT INTO tenancies (id, room_id, landlord_id, created_by_id, display_name, start_date, monthly_rent, billing_day)
 VALUES ('00000000-0000-7000-8000-000000000040', '00000000-0000-7000-8000-000000000030', '00000000-0000-7000-8000-000000000001',
         '00000000-0000-7000-8000-000000000001', 'Phòng 101', current_date - 30, 3000000, 5);
@@ -80,7 +70,7 @@ INSERT INTO tenancy_members (tenancy_id, user_id, display_name, is_representativ
 VALUES ('00000000-0000-7000-8000-000000000041', '00000000-0000-7000-8000-000000000002', 'Sinh viên A', true, 'Active', current_date);
 SELECT count(*) AS active_memberships_of_a FROM tenancy_members WHERE user_id = '00000000-0000-7000-8000-000000000002' AND status = 'Active';
 
-\echo '== 10. Các ràng buộc phải chặn dữ liệu sai (mỗi dòng nên là "blocked") =='
+\echo '== 9. Các ràng buộc phải chặn dữ liệu sai (mỗi dòng nên là "blocked") =='
 DO $$
 DECLARE
     room_cols text := 'property_id, title, room_type, area_m2, max_occupants, gender_restriction, monthly_rent, deposit, description, images';
@@ -111,10 +101,14 @@ DECLARE
          $q$UPDATE users SET phone = '0901234567' WHERE id = '00000000-0000-7000-8000-000000000002'$q$],
         ['BR-02 Chủ trọ không có số điện thoại',
          $q$INSERT INTO users (role, email, password_hash, full_name, terms_accepted_at) VALUES ('Landlord', 'nophone@example.com', 'x', 'Chủ trọ', now())$q$],
+        ['BR-01 vai trò ngoài danh sách',
+         $q$INSERT INTO users (role, email, password_hash, full_name, terms_accepted_at) VALUES ('Owner', 'owner@example.com', 'x', 'Chủ', now())$q$],
+        ['FR-AUTH-10 hai tài khoản gắn cùng một tài khoản Google',
+         $q$UPDATE users SET google_id = 'google-1' WHERE id IN ('00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000002')$q$],
+        ['FR-AUTH-10 hai tài khoản gắn cùng một tài khoản Facebook',
+         $q$UPDATE users SET facebook_id = 'facebook-1' WHERE id IN ('00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000002')$q$],
         ['BR-82 khóa tài khoản không có lý do',
          $q$UPDATE users SET status = 'Locked' WHERE id = '00000000-0000-7000-8000-000000000002'$q$],
-        ['BR-03 nhập sai OTP lần thứ 6',
-         $q$UPDATE otp_codes SET failed_attempts = 6 WHERE email = 'spam@example.com'$q$],
         ['BR-32 hai lịch đang chờ cùng phòng',
          $q$INSERT INTO appointments (room_id, tenant_id, landlord_id, scheduled_at) VALUES
             ('00000000-0000-7000-8000-000000000030', '00000000-0000-7000-8000-000000000002', '00000000-0000-7000-8000-000000000001', now() + interval '1 day'),
@@ -179,5 +173,5 @@ END $$;
 
 ROLLBACK;
 
-\echo '== 11. Đã rollback: dữ liệu thử không còn =='
+\echo '== 10. Đã rollback: dữ liệu thử không còn =='
 SELECT count(*) AS leftover_users FROM users WHERE id::text LIKE '00000000-0000-7000-8000-%';

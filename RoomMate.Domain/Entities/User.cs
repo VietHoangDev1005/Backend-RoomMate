@@ -32,8 +32,6 @@ public partial class User
 
     public DateOnly? DateOfBirth { get; set; }
 
-    public string Language { get; set; } = null!;
-
     public Guid? CampusId { get; set; }
 
     public string? BankBin { get; set; }
@@ -67,6 +65,21 @@ public partial class User
     public DateTime? LoginLockedUntil { get; set; }
 
     public DateTime? LastLoginAt { get; set; }
+
+    /// <summary>
+    /// Các loại thông báo đẩy người dùng đã tắt (FR-NOTI-03); thông báo trong app vẫn lưu.
+    /// </summary>
+    public List<string> MutedPushTypes { get; set; } = null!;
+
+    /// <summary>
+    /// Mã người dùng Google (claim sub của ID token) - FR-AUTH-10.
+    /// </summary>
+    public string? GoogleId { get; set; }
+
+    /// <summary>
+    /// Mã người dùng Facebook của app (user_id trong debug_token) - FR-AUTH-10.
+    /// </summary>
+    public string? FacebookId { get; set; }
 
     public DateTime CreatedAt { get; set; }
 
@@ -106,8 +119,6 @@ public partial class User
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
-    public virtual ICollection<OtpCode> OtpCodes { get; set; } = new List<OtpCode>();
-
     public virtual ICollection<Property> Properties { get; set; } = new List<Property>();
 
     public virtual ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
@@ -130,7 +141,7 @@ public partial class User
 
     public virtual ICollection<TenancyMember> TenancyMemberInvitedBies { get; set; } = new List<TenancyMember>();
 
-    public virtual TenancyMember? TenancyMemberUser { get; set; }
+    public virtual ICollection<TenancyMember> TenancyMemberUsers { get; set; } = new List<TenancyMember>();
 
     public virtual ICollection<UserBlock> UserBlockBlockeds { get; set; } = new List<UserBlock>();
 
