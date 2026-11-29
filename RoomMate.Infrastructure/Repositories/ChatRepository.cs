@@ -12,7 +12,8 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
     private IQueryable<Conversation> WithDetails() => db.Conversations.IgnoreQueryFilters()
         .Include(c => c.Room).ThenInclude(r => r!.Property)
         .Include(c => c.UserA)
-        .Include(c => c.UserB);
+        .Include(c => c.UserB)
+        .Include(c => c.Tenancy).ThenInclude(t => t!.TenancyMembers).ThenInclude(m => m.User);
 
     public Task<Room?> GetChattableRoomAsync(Guid roomId, CancellationToken ct) =>
         db.Rooms.Include(r => r.Property).FirstOrDefaultAsync(r => r.Id == roomId
@@ -31,7 +32,8 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
     public async Task<List<ConversationListItem>> GetConversationsAsync(Guid userId, CancellationToken ct)
     {
         var rows = await WithDetails().AsNoTracking()
-            .Where(c => c.UserAId == userId || c.UserBId == userId)
+            .Where(c => c.UserAId == userId || c.UserBId == userId || (c.Type == ConversationType.Household
+                && c.Tenancy!.TenancyMembers.Any(m => m.UserId == userId && m.Status == TenancyMemberStatus.Active)))
             .OrderByDescending(c => c.LastMessageAt ?? c.CreatedAt)
             .Select(c => new
             {
@@ -39,7 +41,10 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
                 Last = c.Messages.Where(m => m.DeletedAt == null).OrderByDescending(m => m.Id).FirstOrDefault(),
                 // Chưa đọc: tin của người kia có id lớn hơn tin cuối mình đã xem.
                 Unread = c.Messages.Count(m => m.DeletedAt == null && m.SenderId != null && m.SenderId != userId
-                    && m.Id > ((c.UserAId == userId ? c.UserALastReadId : c.UserBLastReadId) ?? 0)),
+                    && m.Id > ((c.Type == ConversationType.Household
+                        ? c.Tenancy!.TenancyMembers.Where(x => x.UserId == userId && x.Status == TenancyMemberStatus.Active)
+                            .Select(x => x.LastReadMessageId).FirstOrDefault()
+                        : c.UserAId == userId ? c.UserALastReadId : c.UserBLastReadId) ?? 0)),
             })
             .ToListAsync(ct);
         return rows.Select(r => new ConversationListItem(r.Conversation, r.Last, r.Unread)).ToList();

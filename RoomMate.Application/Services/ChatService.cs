@@ -10,7 +10,7 @@ using RoomMate.Domain.Exceptions;
 
 namespace RoomMate.Application.Services;
 
-/// <summary>FR-CHAT-01 đến FR-CHAT-04, BR-30, BR-31, BR-36.</summary>
+/// <summary>FR-CHAT-01 đến FR-CHAT-04, FR-TEN-06 (chat nhóm của lượt thuê), BR-30, BR-31, BR-36.</summary>
 public sealed class ChatService(
     IChatRepository chat,
     IUserRepository users,
@@ -77,12 +77,15 @@ public sealed class ChatService(
         var (content, images) = ChatValidator.ValidateMessage(request);
         var sender = await EnsureActiveAsync(userId, ct);
         var conversation = await FindAsync(conversationId, userId, ct);
-        var recipientId = Other(conversation, userId);
-        // BR-31: người bị chặn không gửi được tin cho người chặn.
-        if (await chat.IsBlockedAsync(recipientId, userId, ct))
-            throw new AppException(403, "BLOCKED_BY_USER", "You cannot send messages to this user.");
-        if (conversation.UserA?.DeletedAt is not null || conversation.UserB?.DeletedAt is not null)
-            throw new AppException(409, "USER_DELETED", "This user has deleted their account.");
+        var recipients = Recipients(conversation, userId);
+        if (conversation.Type != ConversationType.Household)
+        {
+            // BR-31: người bị chặn không gửi được tin cho người chặn.
+            if (await chat.IsBlockedAsync(recipients[0], userId, ct))
+                throw new AppException(403, "BLOCKED_BY_USER", "You cannot send messages to this user.");
+            if (conversation.UserA?.DeletedAt is not null || conversation.UserB?.DeletedAt is not null)
+                throw new AppException(409, "USER_DELETED", "This user has deleted their account.");
+        }
 
         var now = Now();
         var message = new Message
@@ -100,16 +103,16 @@ public sealed class ChatService(
         await unitOfWork.SaveChangesAsync(ct);
 
         var response = ToResponse(message);
-        await realtime.SendToUserAsync(recipientId, MessageEvent, response, ct);
         await realtime.SendToUserAsync(userId, MessageEvent, response, ct);
-
-        // FR-CHAT-03: chỉ đẩy khi người nhận không mở app (đang mở thì đã nhận realtime).
-        if (!realtime.IsOnline(recipientId))
+        var preview = content ?? "📷";
+        foreach (var recipientId in recipients)
         {
-            var preview = content ?? "📷";
-            await notifications.PushOnlyAsync(recipientId, NotificationType.NewMessage,
-                new Dictionary<string, string> { ["name"] = sender.FullName, ["message"] = preview.Length > 120 ? preview[..120] + "..." : preview },
-                new Dictionary<string, string> { ["conversationId"] = conversation.Id.ToString() }, ct);
+            await realtime.SendToUserAsync(recipientId, MessageEvent, response, ct);
+            // FR-CHAT-03: chỉ đẩy khi người nhận không mở app (đang mở thì đã nhận realtime).
+            if (!realtime.IsOnline(recipientId))
+                await notifications.PushOnlyAsync(recipientId, NotificationType.NewMessage,
+                    new Dictionary<string, string> { ["name"] = sender.FullName, ["message"] = preview.Length > 120 ? preview[..120] + "..." : preview },
+                    new Dictionary<string, string> { ["conversationId"] = conversation.Id.ToString() }, ct);
         }
 
         return response;
@@ -127,7 +130,8 @@ public sealed class ChatService(
         {
             SetLastRead(conversation, userId, messageId);
             await unitOfWork.SaveChangesAsync(ct);
-            await realtime.SendToUserAsync(Other(conversation, userId), ReadEvent, new ReadReceiptEvent(conversation.Id, userId, messageId), ct);
+            foreach (var other in Recipients(conversation, userId))
+                await realtime.SendToUserAsync(other, ReadEvent, new ReadReceiptEvent(conversation.Id, userId, messageId), ct);
         }
 
         return await ToResponseAsync(conversation, userId, ct);
@@ -204,8 +208,7 @@ public sealed class ChatService(
         };
         if (!found) throw new AppException(404, "REPORT_TARGET_NOT_FOUND", "The reported item was not found.");
 
-        async Task<bool> IsParticipantAsync(Guid id) =>
-            await chat.GetConversationAsync(id, ct) is { } c && (c.UserAId == userId || c.UserBId == userId);
+        async Task<bool> IsParticipantAsync(Guid id) => await chat.GetConversationAsync(id, ct) is { } c && IsParticipant(c, userId);
     }
 
     private async Task<User> EnsureActiveAsync(Guid userId, CancellationToken ct)
@@ -219,18 +222,34 @@ public sealed class ChatService(
     private async Task<Conversation> FindAsync(Guid conversationId, Guid userId, CancellationToken ct)
     {
         var conversation = await chat.GetConversationAsync(conversationId, ct);
-        return conversation is not null && (conversation.UserAId == userId || conversation.UserBId == userId)
+        return conversation is not null && IsParticipant(conversation, userId)
             ? conversation
             : throw new AppException(404, "CONVERSATION_NOT_FOUND", "Conversation not found.");
     }
 
     private static Guid Other(Conversation c, Guid userId) => c.UserAId == userId ? c.UserBId!.Value : c.UserAId!.Value;
 
-    private static long? MyLastRead(Conversation c, Guid userId) => c.UserAId == userId ? c.UserALastReadId : c.UserBLastReadId;
+    /// <summary>FR-TEN-06: chat nhóm chỉ gồm thành viên có tài khoản đang ở (không có chủ trọ, người đã rời không đọc được nữa).</summary>
+    private static TenancyMember? Member(Conversation c, Guid userId) =>
+        c.Tenancy?.TenancyMembers.FirstOrDefault(m => m.UserId == userId && m.Status == TenancyMemberStatus.Active);
+
+    private static bool IsParticipant(Conversation c, Guid userId) =>
+        c.Type == ConversationType.Household ? Member(c, userId) is not null : c.UserAId == userId || c.UserBId == userId;
+
+    /// <summary>Những người nhận tin của mình trong hội thoại.</summary>
+    private static List<Guid> Recipients(Conversation c, Guid userId) => c.Type == ConversationType.Household
+        ? c.Tenancy!.TenancyMembers.Where(m => m.Status == TenancyMemberStatus.Active && m.UserId is { } id && id != userId)
+            .Select(m => m.UserId!.Value).ToList()
+        : [Other(c, userId)];
+
+    private static long? MyLastRead(Conversation c, Guid userId) => c.Type == ConversationType.Household
+        ? Member(c, userId)?.LastReadMessageId
+        : c.UserAId == userId ? c.UserALastReadId : c.UserBLastReadId;
 
     private static void SetLastRead(Conversation c, Guid userId, long messageId)
     {
-        if (c.UserAId == userId) c.UserALastReadId = messageId;
+        if (c.Type == ConversationType.Household) Member(c, userId)!.LastReadMessageId = messageId;
+        else if (c.UserAId == userId) c.UserALastReadId = messageId;
         else c.UserBLastReadId = messageId;
     }
 
@@ -239,6 +258,17 @@ public sealed class ChatService(
     private async Task<ConversationResponse> ToResponseAsync(Conversation c, Guid userId, CancellationToken ct,
         Message? last = null, int? unread = null)
     {
+        if (c.Type == ConversationType.Household)
+        {
+            last ??= await chat.GetLastMessageAsync(c.Id, ct);
+            unread ??= await chat.CountUnreadAsync(c.Id, userId, MyLastRead(c, userId), ct);
+            var members = c.Tenancy!.TenancyMembers.Where(m => m.Status == TenancyMemberStatus.Active && m.User is not null)
+                .OrderBy(m => m.CreatedAt).Select(m => Person(m.User!)).ToList();
+            return new ConversationResponse(c.Id, c.Type, null, null, last is null ? null : ToResponse(last), unread.Value,
+                MyLastRead(c, userId), null, false, false, c.LastMessageAt, c.CreatedAt,
+                new HouseholdSummary(c.Tenancy.Id, c.Tenancy.DisplayName, members));
+        }
+
         var otherId = Other(c, userId);
         var other = c.UserAId == userId ? c.UserB : c.UserA;
         last ??= await chat.GetLastMessageAsync(c.Id, ct);
