@@ -24,11 +24,18 @@ public static class NotificationType
     /// <summary>BR-82: chỉ gửi đẩy (người bị khóa không mở được app để xem trung tâm thông báo).</summary>
     public const string AccountLocked = nameof(AccountLocked);
     public const string TenancyInvitation = nameof(TenancyInvitation);
+    public const string MeterReadingSubmitted = nameof(MeterReadingSubmitted);
+    public const string InvoiceSent = nameof(InvoiceSent);
+    public const string InvoiceReminder = nameof(InvoiceReminder);
+    public const string PaymentSubmitted = nameof(PaymentSubmitted);
+    public const string PaymentConfirmed = nameof(PaymentConfirmed);
+    public const string PaymentRejected = nameof(PaymentRejected);
 
     public static readonly string[] All =
     [
         NewMessage, AppointmentRequested, AppointmentConfirmed, AppointmentRejected, AppointmentCancelled, AppointmentExpired,
         AppointmentCompleted, AppointmentReminder, ListingApproved, ListingRejected, ListingSuspended, ListingReopened,
-        ConfirmAvailableReminder, ReviewReceived, ReviewReplied, AccountLocked, TenancyInvitation,
+        ConfirmAvailableReminder, ReviewReceived, ReviewReplied, AccountLocked, TenancyInvitation, MeterReadingSubmitted, InvoiceSent, InvoiceReminder,
+        PaymentSubmitted, PaymentConfirmed, PaymentRejected,
     ];
 }

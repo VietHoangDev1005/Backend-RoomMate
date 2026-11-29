@@ -642,6 +642,7 @@ CREATE TABLE invoices (
     note           varchar(1000),
     created_by_id  uuid NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
     cancelled_at   timestamptz,
+    last_reminder_date date,
     created_at     timestamptz NOT NULL DEFAULT now(),
     updated_at     timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT ck_invoices_sent CHECK (status IN ('Draft', 'Cancelled') OR (sent_at IS NOT NULL AND due_date IS NOT NULL)),
@@ -649,6 +650,7 @@ CREATE TABLE invoices (
 );
 COMMENT ON TABLE invoices IS 'Hóa đơn tháng - BR-55 đến BR-58. paid_amount = tổng các khoản đã xác nhận. Dùng cột hệ thống xmin chống ghi đè đồng thời.';
 -- BR-55: mỗi lượt thuê tối đa một hóa đơn mỗi kỳ, không tính hóa đơn đã hủy.
+COMMENT ON COLUMN invoices.last_reminder_date IS 'Ngày (giờ Việt Nam) đã gửi nhắc hạn gần nhất - FR-INV-07.';
 CREATE UNIQUE INDEX ux_invoices_one_per_period ON invoices (tenancy_id, period) WHERE status <> 'Cancelled';
 CREATE INDEX ix_invoices_status_due ON invoices (status, due_date);
 

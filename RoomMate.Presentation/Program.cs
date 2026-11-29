@@ -147,6 +147,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<AppointmentStatusJ
 builder.Services.AddHostedService<PushDispatchJob>();
 builder.Services.AddSingleton<NotificationJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NotificationJob>());
+builder.Services.AddSingleton<InvoiceJob>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<InvoiceJob>());
 
 // ---------- API ----------
 // Mọi response của controller theo quy ước APIResponse { statusCode, message, content, error }.

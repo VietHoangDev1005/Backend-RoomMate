@@ -523,6 +523,9 @@ public partial class AppDbContext : DbContext
                 .HasDefaultValueSql("uuidv7()")
                 .HasColumnName("id");
             entity.Property(e => e.CancelledAt).HasColumnName("cancelled_at");
+            entity.Property(e => e.LastReminderDate)
+                .HasComment("Ngày (giờ Việt Nam) đã gửi nhắc hạn gần nhất - FR-INV-07.")
+                .HasColumnName("last_reminder_date");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
