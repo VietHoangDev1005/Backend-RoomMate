@@ -12,7 +12,7 @@ public class FacebookAuthSettings
     public string AppSecret { get; set; } = "";
 
     /// <summary>Phiên bản Graph API dùng để kiểm tra token.</summary>
-    public string GraphVersion { get; set; } = "v21.0";
+    public string GraphVersion { get; set; } = "v27.0";
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(AppId) && !string.IsNullOrWhiteSpace(AppSecret);
 }
