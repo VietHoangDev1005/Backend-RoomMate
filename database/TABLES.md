@@ -44,7 +44,6 @@ Mỗi dòng là một cơ sở của một trường (một trường có nhiề
 |---|---|
 | `school_name` | Tên đầy đủ của trường. |
 | `school_short_name` | Tên viết tắt (VD: "HCMUS"). |
-| `school_name_en` | Tên tiếng Anh. |
 | `school_logo_url` | Link logo. |
 | `name` | Tên cơ sở (VD: "Cơ sở Linh Trung"). |
 | `address` | Địa chỉ dạng chữ. |
@@ -61,7 +60,7 @@ Danh mục tiện ích của phòng (máy lạnh, WC riêng, wifi…). Có 16 d�
 |---|---|
 | `id` | Khóa chính số; `rooms.amenity_ids` chứa các id này. |
 | `code` | Mã máy đọc, duy nhất (VD: `air_conditioner`). |
-| `name_vi` / `name_en` | Tên hiển thị tiếng Việt / tiếng Anh. |
+| `name` | Tên hiển thị (tiếng Anh). |
 | `icon` | Tên icon phía app dùng. |
 | `sort_order` | Thứ tự hiển thị. |
 | `is_hidden` | Ẩn khỏi danh sách chọn. Không xóa vì `rooms` đang trỏ tới (không có khóa ngoại). |
@@ -83,7 +82,6 @@ Một bảng cho cả 3 vai trò: người thuê, chủ trọ, admin.
 | `avatar_url` | Ảnh đại diện. |
 | `gender` | `Male`, `Female`, `Other`; có thể để trống. Dùng cho lọc phòng giới hạn giới tính và ở ghép. |
 | `date_of_birth` | Ngày sinh. |
-| `language` | Ngôn ngữ app: `Vi` (mặc định) hoặc `En`. |
 | `campus_id` | Trường người dùng đang học → `campuses`. Trường bị xóa thì tự thành null. |
 | `bank_bin` | Mã BIN ngân hàng (dùng sinh VietQR). |
 | `bank_name` | Tên ngân hàng. |
