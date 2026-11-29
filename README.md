@@ -264,6 +264,24 @@ nhập gần nhất; token Firebase báo không còn hợp lệ thì tự bị g
 sau 30 ngày (BR-15, mỗi lần xác nhận nhắc tối đa một lần), xóa thông báo quá 90 ngày (BR-38).
 Đổi schema: `database/changes/004_muted_push_types.sql` (thêm cột `users.muted_push_types`).
 
+## Chat (FR-CHAT-01 đến FR-CHAT-04, BR-30, BR-31, BR-36)
+
+| Endpoint | Việc |
+|---|---|
+| `POST /api/rooms/{roomId}/conversations` | Người thuê mở chat với chủ trọ từ tin phòng; mỗi cặp (người thuê, phòng) một hội thoại (201 mới, 200 đã có); tự đính kèm thẻ phòng (BR-30) |
+| `GET /api/conversations` | Danh sách hội thoại, tin mới nhất trước, kèm `unreadCount`, tin cuối, thẻ phòng, người kia |
+| `GET /api/conversations/{id}` | Một hội thoại; `otherLastReadMessageId` để hiện "Đã xem" |
+| `GET /api/conversations/{id}/messages?before=&limit=` | Tin nhắn mới nhất trước, tải tiếp bằng `before = nextBefore` |
+| `POST /api/conversations/{id}/messages` | `{ content?, imageUrls? }`: chữ tối đa 2.000 ký tự, tối đa 5 ảnh https JPG/PNG/WEBP (BR-31) |
+| `POST /api/conversations/{id}/read` | `{ lastMessageId }`: đã xem tới tin này (không lùi mốc) |
+| `POST/DELETE /api/users/{userId}/block`, `GET /api/users/me/blocks` | Chặn, bỏ chặn: người bị chặn không gửi được tin cho người chặn (BR-31) |
+| `POST /api/reports` | `{ targetType: Conversation/Message/User, targetId, reason, description? }`; mỗi người một báo cáo đang mở cho cùng đối tượng (BR-36) |
+
+**Realtime** (SignalR `/hubs/realtime`): sự kiện `message` tới cả hai bên khi có tin mới, `read` tới bên kia khi một bên xem.
+**Thông báo đẩy** (FR-CHAT-03): chỉ khi người nhận không có kết nối realtime nào (app đang đóng); tin chat không lưu vào
+trung tâm thông báo vì đã có danh sách hội thoại. Báo cáo phòng, đánh giá, hồ sơ ở ghép và phần Admin xử lý báo cáo làm cùng
+FR-RPT / FR-ADM-05.
+
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
 
 Mọi endpoint `/api/admin/*` chỉ cho tài khoản vai trò Admin (vai trò khác nhận 403). Admin đăng nhập bằng `POST /api/auth/login`.
