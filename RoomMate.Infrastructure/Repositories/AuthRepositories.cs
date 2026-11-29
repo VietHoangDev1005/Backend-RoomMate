@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RoomMate.Application.RepositoryInterfaces;
+using RoomMate.Application.ServiceInterfaces;
 using RoomMate.Domain.Entities;
 using RoomMate.Domain.Enums;
 using RoomMate.Infrastructure.DBContext;
@@ -14,6 +15,11 @@ public sealed class UserRepository(AppDbContext db) : IUserRepository
 
     public Task<User?> GetByPhoneAsync(string phone, CancellationToken ct) =>
         db.Users.FirstOrDefaultAsync(u => u.Phone == phone, ct);
+
+    public Task<User?> GetByExternalIdAsync(string provider, string providerUserId, CancellationToken ct) =>
+        provider == ExternalLoginProvider.Google
+            ? db.Users.FirstOrDefaultAsync(u => u.GoogleId == providerUserId, ct)
+            : db.Users.FirstOrDefaultAsync(u => u.FacebookId == providerUserId, ct);
 
     public Task<User?> GetByIdAsync(Guid id, CancellationToken ct) =>
         db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
