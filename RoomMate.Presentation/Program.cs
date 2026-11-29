@@ -106,6 +106,8 @@ builder.Services.AddSingleton<WardSyncJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<WardSyncJob>());
 builder.Services.AddSingleton<TravelTimeJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TravelTimeJob>());
+builder.Services.AddSingleton<AppointmentStatusJob>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<AppointmentStatusJob>());
 
 // ---------- API ----------
 builder.Services.AddControllers();
