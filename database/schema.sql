@@ -632,6 +632,7 @@ COMMENT ON COLUMN meter_readings.period IS 'Ngày đầu tháng của kỳ (YYYY
 COMMENT ON COLUMN meter_readings.electricity_old_final IS 'Có giá trị khi thay đồng hồ điện trong kỳ. Tiêu thụ = (electricity_old_final - chỉ số kỳ trước) + (electricity_reading - electricity_new_start). Không thay thì = electricity_reading - chỉ số kỳ trước. Nước tính tương tự.';
 CREATE UNIQUE INDEX ux_meter_readings_period ON meter_readings (tenancy_id, period) WHERE NOT is_initial;
 CREATE UNIQUE INDEX ux_meter_readings_initial ON meter_readings (tenancy_id, is_initial) WHERE is_initial;
+CREATE INDEX ix_meter_readings_tenancy_period ON meter_readings (tenancy_id, period);
 
 CREATE TABLE invoices (
     id             uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -656,6 +657,8 @@ COMMENT ON TABLE invoices IS 'Hóa đơn tháng - BR-55 đến BR-58. paid_amoun
 COMMENT ON COLUMN invoices.last_reminder_date IS 'Ngày (giờ Việt Nam) đã gửi nhắc hạn gần nhất - FR-INV-07.';
 CREATE UNIQUE INDEX ux_invoices_one_per_period ON invoices (tenancy_id, period) WHERE status <> 'Cancelled';
 CREATE INDEX ix_invoices_status_due ON invoices (status, due_date);
+-- Lịch sử hóa đơn theo lượt thuê (unique index ở trên là index một phần, không dùng được khi lấy cả hóa đơn đã hủy).
+CREATE INDEX ix_invoices_tenancy_period ON invoices (tenancy_id, period);
 
 CREATE TABLE invoice_items (
     id                uuid PRIMARY KEY DEFAULT uuidv7(),
