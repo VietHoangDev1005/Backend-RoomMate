@@ -97,7 +97,7 @@ Mọi API (trừ `/health`) trả cùng một dạng, khai báo ở `RoomMate.Do
 - Controller chỉ trả `Ok(data)` / `CreatedAtAction(...)` / `NoContent()`; `ApiResponseFilter` tự bọc. Lỗi thì `throw new AppException(status, code, message)`,
   `ExceptionMiddleware` đổi ra cùng dạng; body JSON sai cú pháp (VALIDATION_FAILED), 401 UNAUTHORIZED và 403 FORBIDDEN cũng vậy.
 
-## Tài khoản và xác thực (FR-AUTH-01 đến FR-AUTH-09)
+## Tài khoản và xác thực (FR-AUTH-01 đến FR-AUTH-10)
 
 | Endpoint | Việc |
 |---|---|
@@ -136,6 +136,66 @@ StackExchange.Redis của Upstash, giữ `abortConnect=False`), `Jwt:Key` (≥ 3
 mỗi lần chạy, lấy chuỗi kết nối từ `ConnectionStrings:LocalConnection` hoặc biến môi trường `ROOMMATE_TEST_DB`), với email và
 đồng hồ giả. OTP dùng Redis thật trong `ConnectionStrings:Redis` với tiền tố khóa riêng cho mỗi lần chạy, xóa sạch khi xong.
 Test không bao giờ chạy trên Supabase. Redis lỗi thì API trả 503 `SERVICE_UNAVAILABLE`.
+
+## Đăng nhập Google, Facebook (FR-AUTH-10, BR-84a)
+
+App (Flutter) và web (React) dùng SDK của Google/Facebook để người dùng đăng nhập, lấy token rồi gửi cho backend. Backend kiểm tra
+token cấp cho đúng app RoomMate, rồi trả phiên RoomMate (`accessToken`, `refreshToken`) giống đăng nhập bằng mật khẩu.
+
+| Endpoint | Gửi |
+|---|---|
+| `POST /api/auth/google` | `{ token: <ID token của Google>, role?, phone?, language?, acceptTerms? }` |
+| `POST /api/auth/facebook` | `{ token: <access token của Facebook>, role?, phone?, language?, acceptTerms? }` |
+
+- Đã gắn Google/Facebook với tài khoản: đăng nhập luôn (nhận ra theo mã người dùng bên đó, đổi email bên đó cũng không sao).
+- Email (đã được Google/Facebook xác minh) trùng tài khoản RoomMate có sẵn: gắn vào tài khoản đó, mật khẩu cũ vẫn dùng được.
+- Chưa có tài khoản: lần đầu trả 400 `REGISTRATION_REQUIRED`. App hỏi vai trò (Chủ trọ nhập thêm số điện thoại), người dùng đồng ý
+  điều khoản, rồi gửi lại cùng token kèm `role`, `phone`, `acceptTerms: true` để tạo tài khoản đã xác minh (không cần OTP).
+- Lỗi: 401 `INVALID_EXTERNAL_TOKEN` (token sai, hết hạn, của app khác), 400 `EXTERNAL_EMAIL_REQUIRED` (Facebook không chia sẻ email),
+  400 `EXTERNAL_EMAIL_NOT_VERIFIED`, 409 `EXTERNAL_ACCOUNT_CONFLICT` (email đã gắn tài khoản Google/Facebook khác), 403 `ACCOUNT_LOCKED`,
+  503 `EXTERNAL_LOGIN_NOT_CONFIGURED` (chưa điền key), 503 `EXTERNAL_PROVIDER_UNAVAILABLE`.
+- Tài khoản tạo bằng Google/Facebook chưa có mật khẩu: muốn đăng nhập bằng mật khẩu (hoặc đổi email, xóa tài khoản, việc cần nhập
+  mật khẩu) thì dùng Quên mật khẩu để đặt.
+
+### Lấy key Google (miễn phí)
+
+1. Vào https://console.cloud.google.com, tạo project `RoomMate` (hoặc dùng project của Firebase).
+2. **APIs & Services → OAuth consent screen** (giao diện mới tên **Google Auth Platform**): App name `RoomMate`, email hỗ trợ,
+   Audience **External**. Data access chỉ cần `openid`, `email`, `profile` (không phải xin Google duyệt). Khi app còn ở trạng thái
+   *Testing*, thêm email người test vào **Test users**; bấm **Publish app** khi chạy thật.
+3. **Clients → Create client**:
+   - **Web application** (bắt buộc): Authorized JavaScript origins thêm `http://localhost:5173` (web React lúc dev) và tên miền thật.
+     Thêm Authorized redirect URI `https://developers.google.com/oauthplayground` để tự thử (bước 5). Chép **Client ID**.
+   - **Android**: package name của app Flutter (ví dụ `com.roommate.app`) và SHA-1 của khóa ký. Lấy SHA-1 bản debug:
+     `keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android -keypass android`
+     (bản phát hành dùng SHA-1 của khóa release hoặc của Google Play).
+4. Điền vào `RoomMate.Presentation/appsettings.Development.json` (không đưa lên git):
+   `"ExternalAuth": { "Google": { "ClientIds": [ "<Web client ID>", "<Android client ID>" ] } }`.
+   Backend chỉ cần Client ID (kiểm tra chữ ký bằng khóa công khai của Google), không cần Client Secret.
+   App Flutter dùng gói `google_sign_in` với `serverClientId = <Web client ID>` để `idToken` có audience là Web client ID.
+   Web React dùng Google Identity Services (ví dụ `@react-oauth/google`, nút `GoogleLogin`): `credential` chính là ID token.
+5. Tự thử không cần app: mở https://developers.google.com/oauthplayground, bánh răng → *Use your own OAuth credentials* → nhập Web
+   client ID và Client secret; chọn scope `openid email profile` → Authorize → Exchange → chép `id_token` → gửi vào
+   `POST /api/auth/google` trên Swagger.
+
+### Lấy key Facebook (miễn phí)
+
+1. Vào https://developers.facebook.com → **My Apps → Create App** → use case **Authenticate and request data from users with
+   Facebook Login**, tên `RoomMate`.
+2. **App settings → Basic**: chép **App ID** và **App Secret** (bấm Show). Điền Privacy Policy URL, User data deletion (URL hoặc
+   hướng dẫn), category; **Add platform**: *Android* (package name, class name của MainActivity, key hash) và *Website* (Site URL).
+   Key hash bản debug: `keytool -exportcert -alias androiddebugkey -keystore %USERPROFILE%\.android\debug.keystore | openssl sha1 -binary | openssl base64`
+   (mật khẩu `android`).
+3. **Use cases → Facebook Login → Customize → Permissions**: thêm `email` (cùng `public_profile` có sẵn). Hai quyền này không cần
+   App Review.
+4. Khi app ở chế độ *Development* chỉ người có vai trò trong app đăng nhập được: thêm người test ở **App roles → Roles**. Chuyển
+   sang *Live* khi chạy thật (cần Privacy Policy URL).
+5. Điền vào `appsettings.Development.json` (App Secret là bí mật, không đưa lên git; trên server dùng biến môi trường
+   `ExternalAuth__Facebook__AppId`, `ExternalAuth__Facebook__AppSecret`):
+   `"ExternalAuth": { "Facebook": { "AppId": "<App ID>", "AppSecret": "<App Secret>" } }`.
+   App Flutter dùng gói `flutter_facebook_auth`, xin quyền `email`, `public_profile`, gửi `accessToken.tokenString` lên backend.
+6. Tự thử không cần app: **Tools → Graph API Explorer**, chọn app RoomMate, *Generate Access Token* với quyền `email` → chép token →
+   gửi vào `POST /api/auth/facebook` trên Swagger.
 
 ## Thanh toán đẩy tin qua SePay (FR-BOOST, đang thiết lập)
 

@@ -38,6 +38,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeTravelTimeProvider Travel { get; } = new();
     public FakePushSender Push { get; } = new();
 
+    public FakeExternalLoginVerifier ExternalLogins { get; } = new();
+
     public string ConnectionString { get; private set; } = "";
 
     public string RedisKeyPrefix { get; } = $"roommate-test:{Guid.NewGuid():N}:";
@@ -112,6 +114,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<ITravelTimeProvider>(Travel);
             services.RemoveAll<IPushSender>();
             services.AddSingleton<IPushSender>(Push);
+            services.RemoveAll<IExternalLoginVerifier>();
+            services.AddSingleton<IExternalLoginVerifier>(ExternalLogins);
             if (!UseRealRedis)
             {
                 // Bỏ luôn kết nối Redis để chắc chắn test trên máy không gửi lệnh nào lên Upstash.
@@ -291,4 +295,19 @@ public sealed class FakePushSender : IPushSender
 
         return null;
     }
+}
+
+/// <summary>Thay Google/Facebook khi test: token là khóa tra trong bảng do test đặt; token lạ là không hợp lệ.</summary>
+public sealed class FakeExternalLoginVerifier : IExternalLoginVerifier
+{
+    public ConcurrentDictionary<string, ExternalIdentity> Tokens { get; } = new();
+
+    public Task<ExternalIdentity> VerifyGoogleAsync(string idToken, CancellationToken ct) => Verify(ExternalLoginProvider.Google, idToken);
+
+    public Task<ExternalIdentity> VerifyFacebookAsync(string accessToken, CancellationToken ct) => Verify(ExternalLoginProvider.Facebook, accessToken);
+
+    private Task<ExternalIdentity> Verify(string provider, string token) =>
+        Tokens.TryGetValue(token, out var identity) && identity.Provider == provider
+            ? Task.FromResult(identity)
+            : throw new AppException(401, "INVALID_EXTERNAL_TOKEN", "The sign-in is invalid or has expired.");
 }

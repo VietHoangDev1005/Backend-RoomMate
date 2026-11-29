@@ -29,6 +29,7 @@ public sealed class AuthService(
     IEmailSender emailSender,
     IPasswordHashService passwordHasher,
     ITokenService tokenService,
+    IExternalLoginVerifier externalLogins,
     IOptions<OtpSettings> otpOptions,
     IOptions<LoginSettings> loginOptions,
     TimeProvider timeProvider) : IAuthService
@@ -158,6 +159,110 @@ public sealed class AuthService(
             throw AccountLocked(user);
 
         return await IssueSessionAsync(user, client, now, "Signed in successfully.", ct);
+    }
+
+    // ---------- Đăng nhập Google, Facebook (FR-AUTH-10) ----------
+
+    public async Task<AuthResponse> ExternalLoginAsync(string provider, ExternalLoginRequest request, ClientInfo client, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Token) || request.Token.Length > 8192)
+            throw new AppException(400, "VALIDATION_FAILED", "One or more fields are invalid.")
+            { Errors = new Dictionary<string, string[]> { ["token"] = ["The sign-in token is required."] } };
+        var identity = provider == ExternalLoginProvider.Google
+            ? await externalLogins.VerifyGoogleAsync(request.Token.Trim(), ct)
+            : await externalLogins.VerifyFacebookAsync(request.Token.Trim(), ct);
+        var now = Now();
+
+        var user = await users.GetByExternalIdAsync(provider, identity.ProviderUserId, ct);
+        if (user is null)
+        {
+            // Chỉ gắn hoặc tạo tài khoản theo email mà Google/Facebook đã xác minh là của người này.
+            if (identity.Email is null)
+                throw new AppException(400, "EXTERNAL_EMAIL_REQUIRED",
+                    $"Your {provider} account does not share an email address. Allow email access or sign up with email.");
+            if (!identity.EmailVerified)
+                throw new AppException(400, "EXTERNAL_EMAIL_NOT_VERIFIED", $"Your {provider} email address is not verified.");
+
+            var existing = await users.GetByEmailAsync(identity.Email, ct);
+            if (existing is { IsVerified: true })
+            {
+                if ((provider == ExternalLoginProvider.Google ? existing.GoogleId : existing.FacebookId) is not null)
+                    throw new AppException(409, "EXTERNAL_ACCOUNT_CONFLICT", $"This email is already linked to another {provider} account.");
+                SetExternalId(existing, provider, identity.ProviderUserId);
+                existing.UpdatedAt = now;
+                user = existing;
+            }
+            else
+            {
+                user = await CreateExternalUserAsync(provider, identity, existing, request, now, ct);
+            }
+            // Hai request cùng lúc: unique index của email, google_id, facebook_id chặn bản thứ hai (409).
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+
+        if (user.Status == UserStatus.Locked) throw AccountLocked(user);
+        await users.ResetLoginAttemptsAsync(user.Id, now, ct);
+        return await IssueSessionAsync(user, client, now, "Signed in successfully.", ct);
+    }
+
+    /// <summary>
+    /// Lần đầu đăng nhập: tạo tài khoản đã xác minh (Google/Facebook đã xác minh email). Cần vai trò và đồng ý điều khoản như đăng ký
+    /// thường (BR-01, BR-02); thiếu vai trò thì trả 400 REGISTRATION_REQUIRED để app hỏi rồi gửi lại cùng token.
+    /// Bản đăng ký chưa xác minh trùng email bị thay (kể cả mật khẩu do ai đó đặt trước), vì chủ email vừa chứng minh là mình.
+    /// Mật khẩu ngẫu nhiên không ai biết: muốn đăng nhập bằng mật khẩu thì dùng Quên mật khẩu để đặt.
+    /// </summary>
+    private async Task<User> CreateExternalUserAsync(string provider, ExternalIdentity identity, User? pending, ExternalLoginRequest request,
+        DateTime now, CancellationToken ct)
+    {
+        var errors = new Dictionary<string, string[]>();
+        string? role = null;
+        if (string.Equals(request.Role?.Trim(), UserRole.Tenant, StringComparison.OrdinalIgnoreCase)) role = UserRole.Tenant;
+        else if (string.Equals(request.Role?.Trim(), UserRole.Landlord, StringComparison.OrdinalIgnoreCase)) role = UserRole.Landlord;
+        else errors["role"] = ["Role must be either 'Tenant' or 'Landlord'."];
+        string? phone = null;
+        if (!string.IsNullOrWhiteSpace(request.Phone))
+        {
+            phone = AuthValidator.NormalizeVietnamesePhone(request.Phone);
+            if (phone is null) errors["phone"] = ["Phone number must be a valid Vietnamese mobile number (10 digits starting with 03, 05, 07, 08 or 09)."];
+        }
+        else if (role == UserRole.Landlord) errors["phone"] = ["Phone number is required for landlords."];
+        var language = string.Equals(request.Language?.Trim(), AppLanguage.En, StringComparison.OrdinalIgnoreCase) ? AppLanguage.En : AppLanguage.Vi;
+        if (!request.AcceptTerms) errors["acceptTerms"] = ["You must accept the Terms of Service and Privacy Policy."];
+        if (errors.Count > 0)
+            throw role is null
+                ? new AppException(400, "REGISTRATION_REQUIRED", "Choose your role and accept the terms to create your account.") { Errors = errors }
+                : new AppException(400, "VALIDATION_FAILED", "One or more fields are invalid.") { Errors = errors };
+
+        if (await users.IsRecentlyDeletedAsync(identity.Email!, phone, now.AddHours(-_otp.DeletedAccountReuseHours), ct))
+            throw new AppException(409, "ACCOUNT_RECENTLY_DELETED",
+                $"This email or phone number belonged to an account that was deleted less than {_otp.DeletedAccountReuseHours} hours ago. Please try again later.");
+        if (phone is not null && await users.IsPhoneTakenAsync(phone, pending?.Id, ct))
+            throw new AppException(409, "PHONE_ALREADY_REGISTERED", "This phone number is already registered.");
+
+        var user = pending ?? new User { Id = Guid.CreateVersion7() };
+        var name = string.Join(' ', identity.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        user.Role = role!;
+        user.Email = identity.Email!;
+        user.Phone = phone;
+        user.PasswordHash = passwordHasher.Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        user.FullName = name.Length is > 0 and <= 100 ? name : identity.Email!.Split('@')[0];
+        user.AvatarUrl = identity.AvatarUrl is { Length: <= 500 } avatar && avatar.StartsWith("https://") ? avatar : null;
+        user.Language = language;
+        user.TermsAcceptedAt = now;
+        user.IsVerified = true;
+        user.VerifiedAt = now;
+        user.Status = UserStatus.Active;
+        user.CreatedAt = now;
+        user.UpdatedAt = now;
+        SetExternalId(user, provider, identity.ProviderUserId);
+        if (pending is null) users.Add(user);
+        return user;
+    }
+
+    private static void SetExternalId(User user, string provider, string providerUserId)
+    {
+        if (provider == ExternalLoginProvider.Google) user.GoogleId = providerUserId;
+        else user.FacebookId = providerUserId;
     }
 
     public async Task<AuthResponse> RefreshAsync(RefreshTokenRequest request, ClientInfo client, CancellationToken ct)

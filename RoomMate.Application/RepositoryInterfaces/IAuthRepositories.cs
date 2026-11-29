@@ -10,6 +10,9 @@ public interface IUserRepository
     /// <summary>Tài khoản chưa xóa có số điện thoại E.164 này.</summary>
     Task<User?> GetByPhoneAsync(string phone, CancellationToken ct);
 
+    /// <summary>Tài khoản đã gắn mã người dùng Google/Facebook này (FR-AUTH-10).</summary>
+    Task<User?> GetByExternalIdAsync(string provider, string providerUserId, CancellationToken ct);
+
     Task<User?> GetByIdAsync(Guid id, CancellationToken ct);
 
     /// <summary>

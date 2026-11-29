@@ -144,6 +144,8 @@ CREATE TABLE users (
     login_locked_until  timestamptz,
     last_login_at       timestamptz,
     muted_push_types    text[]       NOT NULL DEFAULT '{}',
+    google_id           varchar(64),
+    facebook_id         varchar(64),
     created_at          timestamptz  NOT NULL DEFAULT now(),
     updated_at          timestamptz  NOT NULL DEFAULT now(),
     deleted_at          timestamptz,
@@ -157,6 +159,10 @@ CREATE TABLE users (
         (bank_bin IS NOT NULL AND bank_name IS NOT NULL AND bank_account_number IS NOT NULL AND bank_account_name IS NOT NULL))
 );
 COMMENT ON TABLE users IS 'Tài khoản (BR-01 đến BR-09). Có luôn tài khoản nhận tiền để sinh VietQR (FR-AUTH-07, BR-58).';
+COMMENT ON COLUMN users.google_id IS 'Mã người dùng Google (claim sub của ID token) - FR-AUTH-10.';
+COMMENT ON COLUMN users.facebook_id IS 'Mã người dùng Facebook của app (user_id trong debug_token) - FR-AUTH-10.';
+CREATE UNIQUE INDEX ux_users_google_id ON users (google_id) WHERE google_id IS NOT NULL;
+CREATE UNIQUE INDEX ux_users_facebook_id ON users (facebook_id) WHERE facebook_id IS NOT NULL;
 COMMENT ON COLUMN users.muted_push_types IS 'Các loại thông báo đẩy người dùng đã tắt (FR-NOTI-03); thông báo trong app vẫn lưu.';
 COMMENT ON COLUMN users.email IS 'Duy nhất trong các tài khoản chưa xóa, không phân biệt hoa thường. Xóa tài khoản thì 24 giờ sau mới đăng ký lại được (kiểm tra ở service).';
 COMMENT ON COLUMN users.phone IS 'Di động Việt Nam theo E.164 (+84...), không xác minh OTP - BR-02.';

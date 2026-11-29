@@ -79,6 +79,10 @@ public partial class User
     /// </summary>
     public List<string> MutedPushTypes { get; set; } = null!;
 
+    public string? GoogleId { get; set; }
+
+    public string? FacebookId { get; set; }
+
     public virtual ICollection<Appointment> AppointmentCancelledBies { get; set; } = new List<Appointment>();
 
     public virtual ICollection<Appointment> AppointmentLandlords { get; set; } = new List<Appointment>();

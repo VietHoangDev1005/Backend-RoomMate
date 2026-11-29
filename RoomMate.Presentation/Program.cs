@@ -42,6 +42,7 @@ builder.Services.Configure<OpenRouteServiceSettings>(config.GetSection("OpenRout
 
 // ---------- Gemini (FR-AI). Thiếu key thì API vẫn chạy: các nút AI chuyển sang cách làm thường (BR-73) ----------
 builder.Services.Configure<GeminiSettings>(config.GetSection("Gemini"));
+builder.Services.Configure<ExternalAuthSettings>(config.GetSection("ExternalAuth"));
 // NFR-12: dashboard đọc hạn mức từ đúng khóa cấu hình của từng dịch vụ.
 builder.Services.Configure<QuotaSettings>(q =>
 {

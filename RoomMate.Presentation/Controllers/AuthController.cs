@@ -35,6 +35,21 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct) =>
         Ok(await authService.LoginAsync(request, Client(), ct));
 
+    /// <summary>
+    /// FR-AUTH-10: { token = ID token của Google Sign-In, role?, phone?, language?, acceptTerms }. Lần đầu chưa có tài khoản trả 400
+    /// REGISTRATION_REQUIRED: app hỏi vai trò (và số điện thoại nếu là chủ trọ), đồng ý điều khoản rồi gửi lại cùng token.
+    /// </summary>
+    [HttpPost("google")]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Google(ExternalLoginRequest request, CancellationToken ct) =>
+        Ok(await authService.ExternalLoginAsync(ExternalLoginProvider.Google, request, Client(), ct));
+
+    /// <summary>FR-AUTH-10: { token = access token của Facebook Login, ... } như /google; cần quyền email.</summary>
+    [HttpPost("facebook")]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Facebook(ExternalLoginRequest request, CancellationToken ct) =>
+        Ok(await authService.ExternalLoginAsync(ExternalLoginProvider.Facebook, request, Client(), ct));
+
     /// <summary>Đổi refresh token lấy cặp token mới.</summary>
     [HttpPost("refresh")]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]

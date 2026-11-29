@@ -18,6 +18,12 @@ public interface IAuthService
     /// <summary>FR-AUTH-02: đăng nhập bằng email hoặc số điện thoại; sai 5 lần liên tiếp thì khóa 15 phút (BR-05).</summary>
     Task<AuthResponse> LoginAsync(LoginRequest request, ClientInfo client, CancellationToken ct);
 
+    /// <summary>
+    /// FR-AUTH-10: đăng nhập bằng Google hoặc Facebook (provider = ExternalLoginProvider). Đã gắn tài khoản thì đăng nhập; email đã
+    /// có tài khoản thì gắn vào tài khoản đó; chưa có thì tạo tài khoản mới (cần vai trò, đồng ý điều khoản).
+    /// </summary>
+    Task<AuthResponse> ExternalLoginAsync(string provider, ExternalLoginRequest request, ClientInfo client, CancellationToken ct);
+
     /// <summary>BR-06: đổi refresh token lấy cặp token mới; token cũ bị thu hồi.</summary>
     Task<AuthResponse> RefreshAsync(RefreshTokenRequest request, ClientInfo client, CancellationToken ct);
 

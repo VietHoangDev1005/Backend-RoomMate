@@ -43,6 +43,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IAdministrativeDivisionSource, VietnamDivisionSource>();
         services.AddSingleton<ITravelTimeProvider, OpenRouteServiceClient>();
+        services.AddSingleton<IExternalLoginVerifier, ExternalLoginVerifier>();
         // Thông báo đẩy: hàng đợi trong bộ nhớ (PushDispatchJob đọc) và Firebase Cloud Messaging.
         services.AddSingleton<InMemoryPushQueue>();
         services.AddSingleton<IPushQueue>(sp => sp.GetRequiredService<InMemoryPushQueue>());
