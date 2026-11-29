@@ -101,7 +101,7 @@ Mọi API (trừ `/health`) trả cùng một dạng, khai báo ở `RoomMate.Do
 
 | Endpoint | Việc |
 |---|---|
-| `POST /api/auth/register` | `{ role: "Tenant"/"Landlord", email, password, fullName, phone?, language?: "En"/"Vi", acceptTerms: true }` → lưu tài khoản chưa xác minh, gửi mã 6 số. Trả 201 kèm `expiresAt`, `resendAvailableAt`, `sendsRemaining` |
+| `POST /api/auth/register` | `{ role: "Tenant"/"Landlord", email, password, fullName, phone?, acceptTerms: true }` → lưu tài khoản chưa xác minh, gửi mã 6 số. Trả 201 kèm `expiresAt`, `resendAvailableAt`, `sendsRemaining` |
 | `POST /api/auth/register/resend-otp` | `{ email }` → gửi mã mới |
 | `POST /api/auth/register/verify-otp` | `{ email, code }` → kích hoạt tài khoản và trả access token (15 phút) + refresh token |
 | `POST /api/auth/login` | `{ account, password }` (account là email hoặc số điện thoại) → token. Sai 5 lần liên tiếp khóa 15 phút; sai tài khoản hay mật khẩu đều báo chung `INVALID_CREDENTIALS` |
@@ -112,7 +112,7 @@ Mọi API (trừ `/health`) trả cùng một dạng, khai báo ở `RoomMate.Do
 | `POST /api/auth/password/reset` | `{ account, code, newPassword }` → đặt mật khẩu mới, thu hồi mọi phiên, bỏ khóa đăng nhập |
 | `POST /api/auth/password/change` | Bearer + `{ currentPassword, newPassword }` → token mới cho thiết bị này, các thiết bị khác bị đăng xuất |
 | `GET /api/users/me` | Bearer → hồ sơ (FR-AUTH-06) |
-| `PUT /api/users/me` | Bearer + `{ fullName, phone?, avatarUrl?, gender?, dateOfBirth?, language, campusId? }` → sửa hồ sơ; chỉ Người thuê chọn cơ sở trường; Chủ trọ bắt buộc có số điện thoại |
+| `PUT /api/users/me` | Bearer + `{ fullName, phone?, avatarUrl?, gender?, dateOfBirth?, campusId? }` → sửa hồ sơ; chỉ Người thuê chọn cơ sở trường; Chủ trọ bắt buộc có số điện thoại |
 | `DELETE /api/users/me` | Bearer + `{ password }` → xóa mềm (BR-08); bị chặn khi đang ở lượt thuê hoạt động hoặc còn số dư chia tiền |
 | `GET/PUT/DELETE /api/users/me/payout-account` | Bearer → tài khoản nhận tiền VietQR (FR-AUTH-07); tên chủ tài khoản tự chuyển thành chữ in hoa không dấu |
 | `POST /api/users/me/email/change` | Bearer + `{ newEmail, currentPassword }` → gửi mã xác nhận về email mới (FR-AUTH-08) |
@@ -144,8 +144,8 @@ token cấp cho đúng app RoomMate, rồi trả phiên RoomMate (`accessToken`,
 
 | Endpoint | Gửi |
 |---|---|
-| `POST /api/auth/google` | `{ token: <ID token của Google>, role?, phone?, language?, acceptTerms? }` |
-| `POST /api/auth/facebook` | `{ token: <access token của Facebook>, role?, phone?, language?, acceptTerms? }` |
+| `POST /api/auth/google` | `{ token: <ID token của Google>, role?, phone?, acceptTerms? }` |
+| `POST /api/auth/facebook` | `{ token: <access token của Facebook>, role?, phone?, acceptTerms? }` |
 
 - Đã gắn Google/Facebook với tài khoản: đăng nhập luôn (nhận ra theo mã người dùng bên đó, đổi email bên đó cũng không sao).
 - Email (đã được Google/Facebook xác minh) trùng tài khoản RoomMate có sẵn: gắn vào tài khoản đó, mật khẩu cũ vẫn dùng được.
@@ -292,7 +292,7 @@ viết, sửa, ẩn, hiện (dùng cho sắp xếp "đánh giá cao nhất").
 
 ## Thông báo (FR-NOTI-01 đến FR-NOTI-03, FR-APT-05, BR-15, BR-38)
 
-Mỗi thông báo đi theo 3 bước: **lưu vào bảng `notifications`** (nội dung theo ngôn ngữ người nhận, NFR-16) → **gửi realtime**
+Mỗi thông báo đi theo 3 bước: **lưu vào bảng `notifications`** (nội dung tiếng Anh, NFR-16) → **gửi realtime**
 qua SignalR tới các kết nối đang mở → **xếp hàng đẩy FCM** (job nền `PushDispatchJob` gửi, request không phải chờ Firebase).
 
 | Endpoint | Việc |
@@ -401,13 +401,10 @@ Chưa làm: xuất hóa đơn thành ảnh (FR-INV-10, làm ở app); AI đọc 
 
 ## Ngôn ngữ của dữ liệu
 
-Dữ liệu hệ thống lưu tiếng Anh: giá trị trạng thái, loại, mã lỗi, mô tả dòng hóa đơn, tiêu đề và nội dung thông báo. App hiển thị
-theo ngôn ngữ người dùng (`users.language`: `Vi` hoặc `En`):
-
-- Trạng thái, loại (ví dụ `PendingReview`, `Electricity`) và mã lỗi (`error.code`): app dịch.
-- Thông báo trong app: API trả `title`, `body` theo ngôn ngữ hiện tại của người xem (đổi ngôn ngữ thì thông báo cũ cũng đổi), kèm
-  `type` và tham số trong `data` nếu app muốn tự dịch. Thông báo đẩy dựng sẵn theo ngôn ngữ người nhận vì điện thoại hiện thẳng.
-- Danh mục có hai tên (`nameVi`, `nameEn`). Tên địa danh, tên phòng, nội dung người dùng tự nhập giữ nguyên như người dùng viết.
+Hệ thống chỉ dùng **tiếng Anh**: dữ liệu hệ thống lưu tiếng Anh (giá trị trạng thái, loại, mã lỗi, mô tả dòng hóa đơn, tên tiện ích,
+tiêu đề và nội dung thông báo, email OTP) và không có cột song ngữ. Người dùng cần tiếng Việt thì dùng tính năng dịch của trình
+duyệt hoặc điện thoại. Tên địa danh, tên trường, tên phòng và nội dung người dùng tự nhập (tin đăng, đánh giá, chat) giữ nguyên như
+khi nhập.
 
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
 
@@ -425,7 +422,7 @@ Mỗi thao tác ghi `audit_logs` (ai, lúc nào, đối tượng, lý do) cùng 
 | `GET/POST /api/admin/amenities`, `PUT /api/admin/amenities/{id}` | Tiện ích (mã không đổi được sau khi tạo) |
 | `GET/POST /api/admin/campuses`, `PUT /api/admin/campuses/{id}` | Trường và cơ sở trường, ghim vị trí trong Việt Nam |
 | `PATCH .../amenities/{id}/visibility`, `PATCH .../campuses/{id}/visibility` | `{ isHidden }`: chỉ ẩn hoặc hiện lại, không xóa (BR-83) |
-| `POST /api/admin/campuses/import` | Multipart, trường `file`, CSV UTF-8 tối đa 1 MB. Tiêu đề `school_name,school_short_name,school_name_en,campus_name,address,ward_code,latitude,longitude`. Trùng tên trường + tên cơ sở thì cập nhật; một dòng sai là không import gì |
+| `POST /api/admin/campuses/import` | Multipart, trường `file`, CSV UTF-8 tối đa 1 MB. Tiêu đề `school_name,school_short_name,campus_name,address,ward_code,latitude,longitude`. Trùng tên trường + tên cơ sở thì cập nhật; một dòng sai là không import gì |
 | `GET /api/campuses?q=` | Công khai: cơ sở trường chưa ẩn, gõ không dấu vẫn tìm được |
 
 Chưa làm: tính lại thời gian đi khi thêm hoặc dời cơ sở trường (BR-23) và thông báo kết quả duyệt cho chủ trọ (làm cùng FR-NOTI).
@@ -454,7 +451,7 @@ Không ai khóa được tài khoản Admin hay tự khóa mình qua API (403 `U
 | `GET /api/admin/users/{id}` | Hồ sơ, tin đăng (chủ trọ), số báo cáo đang mở nhắm vào người này |
 | `POST /api/admin/users/{id}/lock` | `{ reason }` bắt buộc (BR-82): người bị khóa nhận thông báo đẩy và thấy lý do khi đăng nhập, không đăng nhập hay làm mới phiên được nữa, tin của chủ trọ ngừng hiển thị (BR-07) |
 | `POST /api/admin/users/{id}/unlock` | Mở khóa |
-| `POST /api/admin/staff` | Chỉ Admin: `{ email, fullName, password, phone?, language? }` tạo tài khoản Staff đã xác minh; Staff tự đổi mật khẩu sau khi đăng nhập |
+| `POST /api/admin/staff` | Chỉ Admin: `{ email, fullName, password, phone? }` tạo tài khoản Staff đã xác minh; Staff tự đổi mật khẩu sau khi đăng nhập |
 | `GET /api/admin/reports?targetType=&page=` | Đối tượng có báo cáo đang mở, nhiều lượt báo cáo lên đầu; mỗi dòng kèm tóm tắt nội dung, người đăng, số lượt theo lý do |
 | `GET /api/admin/reports/{targetType}/{targetId}` | Đối tượng và mọi báo cáo về nó (cả đã xử lý) |
 | `POST /api/admin/reports/{targetType}/{targetId}/resolve` | `{ action, note }` đóng mọi báo cáo đang mở của đối tượng. `None`: bỏ qua (tin bị hệ thống tự ẩn thì mở lại). `HideContent`: tạm ẩn tin phòng, ẩn đánh giá hoặc tin nhắn. `LockUser`: khóa người đăng. `note` bắt buộc khi ẩn hoặc khóa, dùng làm lý do gửi người bị xử lý |
