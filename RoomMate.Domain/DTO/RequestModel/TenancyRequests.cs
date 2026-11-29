@@ -25,8 +25,11 @@ public record JoinTenancyRequest(string? Code);
 
 public record ChangeRepresentativeRequest(Guid? MemberId);
 
-/// <summary>Ngày rời, mặc định hôm nay (giờ Việt Nam).</summary>
-public record LeaveTenancyRequest(DateOnly? LeftOn);
+/// <summary>
+/// Ngày rời, mặc định hôm nay (giờ Việt Nam). BR-67: còn số dư chia tiền thì chỉ rời được khi người đại diện gửi
+/// AllowUnsettledBalance = true.
+/// </summary>
+public record LeaveTenancyRequest(DateOnly? LeftOn, bool AllowUnsettledBalance = false);
 
 /// <summary>Ngày kết thúc, mặc định hôm nay; không sớm hơn ngày vào (BR-50).</summary>
 public record EndTenancyRequest(DateOnly? EndDate);

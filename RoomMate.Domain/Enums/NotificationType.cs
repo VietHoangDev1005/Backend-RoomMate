@@ -30,12 +30,21 @@ public static class NotificationType
     public const string PaymentSubmitted = nameof(PaymentSubmitted);
     public const string PaymentConfirmed = nameof(PaymentConfirmed);
     public const string PaymentRejected = nameof(PaymentRejected);
+    public const string ExpenseAdded = nameof(ExpenseAdded);
+    public const string ExpenseUpdated = nameof(ExpenseUpdated);
+    public const string ExpenseDeleted = nameof(ExpenseDeleted);
+    public const string SettlementRecorded = nameof(SettlementRecorded);
+    public const string SettlementConfirmed = nameof(SettlementConfirmed);
+    public const string SettlementRejected = nameof(SettlementRejected);
+    public const string SettlementReminder = nameof(SettlementReminder);
+    public const string DebtReminder = nameof(DebtReminder);
 
     public static readonly string[] All =
     [
         NewMessage, AppointmentRequested, AppointmentConfirmed, AppointmentRejected, AppointmentCancelled, AppointmentExpired,
         AppointmentCompleted, AppointmentReminder, ListingApproved, ListingRejected, ListingSuspended, ListingReopened,
         ConfirmAvailableReminder, ReviewReceived, ReviewReplied, AccountLocked, TenancyInvitation, MeterReadingSubmitted, InvoiceSent, InvoiceReminder,
-        PaymentSubmitted, PaymentConfirmed, PaymentRejected,
+        PaymentSubmitted, PaymentConfirmed, PaymentRejected, ExpenseAdded, ExpenseUpdated, ExpenseDeleted, SettlementRecorded,
+        SettlementConfirmed, SettlementRejected, SettlementReminder, DebtReminder,
     ];
 }
