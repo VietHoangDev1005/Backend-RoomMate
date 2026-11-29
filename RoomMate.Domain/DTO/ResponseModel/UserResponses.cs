@@ -12,7 +12,6 @@ public record ProfileResponse(
     string? AvatarUrl,
     string? Gender,
     DateOnly? DateOfBirth,
-    string Language,
     CampusSummary? Campus,
     bool HasPayoutAccount,
     DateTime CreatedAt);

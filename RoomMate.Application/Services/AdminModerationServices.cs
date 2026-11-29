@@ -139,7 +139,7 @@ public sealed class AdminUserService(
     {
         // Cùng quy tắc email, mật khẩu, họ tên, số điện thoại như đăng ký; vai trò đặt là Staff sau khi kiểm tra.
         var input = AuthValidator.ValidateRegister(new RegisterRequest(
-            UserRole.Tenant, request.Email, request.Password, request.FullName, request.Phone, request.Language ?? AppLanguage.Vi, true));
+            UserRole.Tenant, request.Email, request.Password, request.FullName, request.Phone, true));
         if (await users.GetByEmailAsync(input.Email, ct) is not null)
             throw new AppException(409, "EMAIL_ALREADY_REGISTERED", "This email is already registered.");
         if (input.Phone is not null && await users.IsPhoneTakenAsync(input.Phone, null, ct))
@@ -149,7 +149,7 @@ public sealed class AdminUserService(
         var staff = new User
         {
             Id = Guid.CreateVersion7(), Role = UserRole.Staff, Email = input.Email, Phone = input.Phone,
-            PasswordHash = passwordHasher.Hash(input.Password), FullName = input.FullName, Language = input.Language,
+            PasswordHash = passwordHasher.Hash(input.Password), FullName = input.FullName,
             TermsAcceptedAt = now, IsVerified = true, VerifiedAt = now, Status = UserStatus.Active, CreatedAt = now, UpdatedAt = now,
         };
         users.Add(staff);

@@ -38,7 +38,7 @@ public sealed class CatalogService(ICatalogRepository catalog, ICampusRepository
         new(w.Id, w.Code, w.Name, w.Kind, w.ProvinceCode, w.ProvinceName, w.ProvinceKind, w.RetiredAt, w.ReplacedById, current);
 
     public async Task<List<AmenityResponse>> GetAmenitiesAsync(CancellationToken ct) =>
-        (await catalog.GetVisibleAmenitiesAsync(ct)).Select(a => new AmenityResponse(a.Id, a.Code, a.NameVi, a.NameEn, a.Icon)).ToList();
+        (await catalog.GetVisibleAmenitiesAsync(ct)).Select(a => new AmenityResponse(a.Id, a.Code, a.Name, a.Icon)).ToList();
 }
 
 public sealed class ListingService(

@@ -52,7 +52,6 @@ public sealed class UserService(
         user.AvatarUrl = input.AvatarUrl;
         user.Gender = input.Gender;
         user.DateOfBirth = input.DateOfBirth;
-        user.Language = input.Language;
         user.CampusId = input.CampusId;
         user.UpdatedAt = now;
         await unitOfWork.SaveChangesAsync(ct);
@@ -139,7 +138,7 @@ public sealed class UserService(
     {
         var campus = user.CampusId is { } id ? await campuses.GetAsync(id, ct) : null;
         return new ProfileResponse(
-            user.Id, user.Role, user.Email, user.FullName, user.Phone, user.AvatarUrl, user.Gender, user.DateOfBirth, user.Language,
+            user.Id, user.Role, user.Email, user.FullName, user.Phone, user.AvatarUrl, user.Gender, user.DateOfBirth,
             campus is null ? null : new CampusSummary(campus.Id, campus.Name, campus.SchoolName, campus.SchoolShortName),
             user.BankBin is not null,
             user.CreatedAt);

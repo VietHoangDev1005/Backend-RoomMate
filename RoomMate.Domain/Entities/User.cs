@@ -32,8 +32,6 @@ public partial class User
 
     public DateOnly? DateOfBirth { get; set; }
 
-    public string Language { get; set; } = null!;
-
     public Guid? CampusId { get; set; }
 
     public string? BankBin { get; set; }

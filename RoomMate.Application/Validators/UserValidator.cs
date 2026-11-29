@@ -7,7 +7,7 @@ using RoomMate.Domain.Exceptions;
 
 namespace RoomMate.Application.Validators;
 
-public record ValidProfile(string FullName, string? Phone, string? AvatarUrl, string? Gender, DateOnly? DateOfBirth, string Language, Guid? CampusId);
+public record ValidProfile(string FullName, string? Phone, string? AvatarUrl, string? Gender, DateOnly? DateOfBirth, Guid? CampusId);
 
 public record ValidPayoutAccount(string BankBin, string BankName, string AccountNumber, string AccountName);
 
@@ -54,16 +54,12 @@ public static partial class UserValidator
         if (request.DateOfBirth is { } dob && (dob > today || dob < new DateOnly(1900, 1, 1)))
             errors["dateOfBirth"] = ["Date of birth must be a past date after 1900-01-01."];
 
-        var language = new[] { AppLanguage.En, AppLanguage.Vi }
-            .FirstOrDefault(l => string.Equals(l, request.Language?.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (language is null) errors["language"] = ["Language must be either 'En' or 'Vi'."];
-
         // FR-AUTH-06: chỉ Người thuê có trường và cơ sở đang học.
         if (request.CampusId is not null && role != UserRole.Tenant)
             errors["campusId"] = ["Only tenants can set a school campus."];
 
         Throw(errors);
-        return new ValidProfile(fullName, phone, avatarUrl, gender, request.DateOfBirth, language!, request.CampusId);
+        return new ValidProfile(fullName, phone, avatarUrl, gender, request.DateOfBirth, request.CampusId);
     }
 
     /// <summary>

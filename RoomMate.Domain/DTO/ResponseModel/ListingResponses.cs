@@ -12,7 +12,7 @@ public record WardDetailResponse(
     int Id, string Code, string Name, string Kind, string ProvinceCode, string ProvinceName, string ProvinceKind,
     DateTime? RetiredAt, int? ReplacedById, WardDetailResponse? CurrentWard);
 
-public record AmenityResponse(int Id, string Code, string NameVi, string NameEn, string? Icon);
+public record AmenityResponse(int Id, string Code, string Name, string? Icon);
 
 public record PropertyResponse(
     Guid Id,

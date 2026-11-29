@@ -70,7 +70,6 @@ public sealed class AuthService(
         user.Phone = input.Phone;
         user.PasswordHash = passwordHasher.Hash(input.Password);
         user.FullName = input.FullName;
-        user.Language = input.Language;
         user.TermsAcceptedAt = now;
         user.IsVerified = false;
         user.Status = UserStatus.Active;
@@ -226,7 +225,6 @@ public sealed class AuthService(
             if (phone is null) errors["phone"] = ["Phone number must be a valid Vietnamese mobile number (10 digits starting with 03, 05, 07, 08 or 09)."];
         }
         else if (role == UserRole.Landlord) errors["phone"] = ["Phone number is required for landlords."];
-        var language = string.Equals(request.Language?.Trim(), AppLanguage.En, StringComparison.OrdinalIgnoreCase) ? AppLanguage.En : AppLanguage.Vi;
         if (!request.AcceptTerms) errors["acceptTerms"] = ["You must accept the Terms of Service and Privacy Policy."];
         if (errors.Count > 0)
             throw role is null
@@ -247,7 +245,6 @@ public sealed class AuthService(
         user.PasswordHash = passwordHasher.Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         user.FullName = name.Length is > 0 and <= 100 ? name : identity.Email!.Split('@')[0];
         user.AvatarUrl = identity.AvatarUrl is { Length: <= 500 } avatar && avatar.StartsWith("https://") ? avatar : null;
-        user.Language = language;
         user.TermsAcceptedAt = now;
         user.IsVerified = true;
         user.VerifiedAt = now;
@@ -420,7 +417,7 @@ public sealed class AuthService(
         user.UpdatedAt = now;
         await unitOfWork.SaveChangesAsync(ct);
 
-        return new UserResponse(user.Id, user.Role, user.Email, user.FullName, user.Phone, user.Language, user.IsVerified);
+        return new UserResponse(user.Id, user.Role, user.Email, user.FullName, user.Phone, user.IsVerified);
     }
 
     private async Task EnsureNewEmailAvailableAsync(User user, string newEmail, DateTime now, CancellationToken ct)
@@ -471,7 +468,7 @@ public sealed class AuthService(
             tokens.AccessTokenExpiresAt,
             tokens.RefreshToken,
             tokens.RefreshTokenExpiresAt,
-            new UserResponse(user.Id, user.Role, user.Email, user.FullName, user.Phone, user.Language, user.IsVerified));
+            new UserResponse(user.Id, user.Role, user.Email, user.FullName, user.Phone, user.IsVerified));
     }
 
     /// <summary>So mã OTP mới nhất; sai thì ném lỗi, đúng thì xóa mã (dùng một lần).</summary>

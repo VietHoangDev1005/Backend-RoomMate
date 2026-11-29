@@ -55,7 +55,7 @@ public sealed class RoomSearchService(
         var amenityIds = room.AmenityIds.ToHashSet();
         // BR-83: tiện ích đã ẩn vẫn hiển thị ở phòng đã chọn nó.
         var amenities = (await catalog.GetAllAmenitiesAsync(ct)).Where(a => amenityIds.Contains(a.Id))
-            .Select(a => new AmenityResponse(a.Id, a.Code, a.NameVi, a.NameEn, a.Icon)).ToList();
+            .Select(a => new AmenityResponse(a.Id, a.Code, a.Name, a.Icon)).ToList();
         var (active, ratingAverage, ratingCount) = await search.GetLandlordStatsAsync(room.Property.LandlordId, ct);
         var travel = (await search.GetTravelTimesAsync(room.PropertyId, ct)).Select(t => new CampusTravelResponse(
             t.CampusId, t.Campus.SchoolName, t.Campus.SchoolShortName, t.Campus.Name, t.StraightLineMeters,

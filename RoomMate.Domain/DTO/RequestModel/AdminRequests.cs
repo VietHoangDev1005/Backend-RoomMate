@@ -9,10 +9,10 @@ public record RejectRoomRequest(DateTime? UpdatedAt, List<string>? Reasons, stri
 /// <summary>BR-80: tạm ẩn tin đã duyệt, bắt buộc có lý do.</summary>
 public record SuspendRoomRequest(string? Reason);
 
-public record AmenityRequest(string? Code, string? NameVi, string? NameEn, string? Icon, short? SortOrder);
+public record AmenityRequest(string? Code, string? Name, string? Icon, short? SortOrder);
 
 public record CampusRequest(
-    string? SchoolName, string? SchoolShortName, string? SchoolNameEn, string? SchoolLogoUrl,
+    string? SchoolName, string? SchoolShortName, string? SchoolLogoUrl,
     string? Name, string? Address, int? WardId, double? Latitude, double? Longitude);
 
 /// <summary>BR-83: danh mục chỉ ẩn hoặc hiện lại, không xóa.</summary>
@@ -22,7 +22,7 @@ public record VisibilityRequest(bool IsHidden);
 public record LockUserRequest(string? Reason);
 
 /// <summary>Admin tạo tài khoản Staff (CSKH) với mật khẩu ban đầu; Staff đăng nhập rồi tự đổi mật khẩu.</summary>
-public record CreateStaffRequest(string? Email, string? FullName, string? Phone, string? Password, string? Language);
+public record CreateStaffRequest(string? Email, string? FullName, string? Phone, string? Password);
 
 /// <summary>
 /// FR-ADM-05: xử lý mọi báo cáo đang mở của một đối tượng. Action: None (bỏ qua), HideContent (ẩn tin phòng, đánh giá

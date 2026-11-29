@@ -84,7 +84,7 @@ public partial class AppDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("amenities_pkey");
 
-            entity.ToTable("amenities", tb => tb.HasComment("Danh mục tiện ích, tên hai ngôn ngữ (NFR-16). Chỉ ẩn, không xóa (BR-83) vì rooms.amenity_ids trỏ tới."));
+            entity.ToTable("amenities", tb => tb.HasComment("Danh mục tiện ích, tên tiếng Anh. Chỉ ẩn, không xóa (BR-83) vì rooms.amenity_ids trỏ tới."));
 
             entity.HasIndex(e => e.Code, "amenities_code_key").IsUnique();
 
@@ -96,12 +96,9 @@ public partial class AppDbContext : DbContext
                 .HasMaxLength(50)
                 .HasColumnName("icon");
             entity.Property(e => e.IsHidden).HasColumnName("is_hidden");
-            entity.Property(e => e.NameEn)
+            entity.Property(e => e.Name)
                 .HasMaxLength(100)
-                .HasColumnName("name_en");
-            entity.Property(e => e.NameVi)
-                .HasMaxLength(100)
-                .HasColumnName("name_vi");
+                .HasColumnName("name");
             entity.Property(e => e.SortOrder).HasColumnName("sort_order");
         });
 
@@ -303,9 +300,6 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.SchoolName)
                 .HasMaxLength(200)
                 .HasColumnName("school_name");
-            entity.Property(e => e.SchoolNameEn)
-                .HasMaxLength(200)
-                .HasColumnName("school_name_en");
             entity.Property(e => e.SchoolShortName)
                 .HasMaxLength(50)
                 .HasColumnName("school_short_name");
@@ -1542,10 +1536,6 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.IsVerified)
                 .HasComment("false đến khi nhập đúng OTP đăng ký; tài khoản false quá 12 giờ bị job xóa hẳn - BR-09.")
                 .HasColumnName("is_verified");
-            entity.Property(e => e.Language)
-                .HasMaxLength(16)
-                .HasDefaultValueSql("'Vi'::character varying")
-                .HasColumnName("language");
             entity.Property(e => e.LastLoginAt).HasColumnName("last_login_at");
             entity.Property(e => e.LockReason)
                 .HasMaxLength(500)
