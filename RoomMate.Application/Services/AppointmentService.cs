@@ -11,12 +11,13 @@ using RoomMate.Domain.Exceptions;
 namespace RoomMate.Application.Services;
 
 /// <summary>
-/// FR-APT-01 đến FR-APT-04, BR-32, BR-33.
-/// shortcut: chưa báo cho bên còn lại khi đổi trạng thái (BR-33) và chưa nhắc trước 2 giờ (FR-APT-05); làm cùng FR-NOTI.
+/// FR-APT-01 đến FR-APT-04, BR-32, BR-33. Mỗi lần đổi trạng thái đều báo cho bên còn lại (FR-NOTI-02); nhắc trước 2 giờ
+/// (FR-APT-05) do NotificationService chạy định kỳ.
 /// </summary>
 public sealed class AppointmentService(
     IAppointmentRepository appointments,
     IUserRepository users,
+    INotificationService notifications,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IAppointmentService
 {
@@ -64,7 +65,9 @@ public sealed class AppointmentService(
         };
         appointments.Add(appointment);
         await unitOfWork.SaveChangesAsync(ct);
-        return ToResponse(await FindAsync(appointment.Id, ct));
+        var created = await FindAsync(appointment.Id, ct);
+        await NotifyAsync(created, created.LandlordId, NotificationType.AppointmentRequested, created.Tenant.FullName, null, ct);
+        return ToResponse(created);
     }
 
     public async Task<AppointmentResponse> GetAsync(Guid userId, Guid appointmentId, CancellationToken ct)
@@ -106,6 +109,7 @@ public sealed class AppointmentService(
         appointment.ConfirmedAt = now;
         appointment.UpdatedAt = now;
         await unitOfWork.SaveChangesAsync(ct);
+        await NotifyAsync(appointment, appointment.TenantId, NotificationType.AppointmentConfirmed, appointment.Landlord.FullName, null, ct);
         return ToResponse(appointment);
     }
 
@@ -119,6 +123,7 @@ public sealed class AppointmentService(
         appointment.RejectReason = reason;
         appointment.UpdatedAt = Now();
         await unitOfWork.SaveChangesAsync(ct);
+        await NotifyAsync(appointment, appointment.TenantId, NotificationType.AppointmentRejected, appointment.Landlord.FullName, reason, ct);
         return ToResponse(appointment);
     }
 
@@ -137,16 +142,36 @@ public sealed class AppointmentService(
         appointment.CancelledById = userId;
         appointment.UpdatedAt = now;
         await unitOfWork.SaveChangesAsync(ct);
+        var byTenant = userId == appointment.TenantId;
+        await NotifyAsync(appointment, byTenant ? appointment.LandlordId : appointment.TenantId, NotificationType.AppointmentCancelled,
+            byTenant ? appointment.Tenant.FullName : appointment.Landlord.FullName, reason, ct);
         return ToResponse(appointment);
     }
 
     public async Task<(int Expired, int Completed)> UpdateStatusesAsync(CancellationToken ct)
     {
         var now = Now();
-        return (await appointments.ExpirePendingAsync(now, ct), await appointments.CompleteConfirmedAsync(now, ct));
+        var expired = await appointments.GetPendingPastAsync(now, ct);
+        var completed = await appointments.GetConfirmedFinishedAsync(now, ct);
+        foreach (var a in expired) { a.Status = AppointmentStatus.Expired; a.UpdatedAt = now; }
+        foreach (var a in completed) { a.Status = AppointmentStatus.Completed; a.UpdatedAt = now; }
+        await unitOfWork.SaveChangesAsync(ct);
+
+        // Hết hạn: báo người thuê. Đã diễn ra: mời người thuê đánh giá phòng (BR-34).
+        foreach (var a in expired) await NotifyAsync(a, a.TenantId, NotificationType.AppointmentExpired, a.Landlord.FullName, null, ct);
+        foreach (var a in completed) await NotifyAsync(a, a.TenantId, NotificationType.AppointmentCompleted, a.Landlord.FullName, null, ct);
+        return (expired.Count, completed.Count);
     }
 
     // ----- Hỗ trợ -----
+
+    private Task NotifyAsync(Appointment a, Guid recipientId, string type, string actorName, string? reason, CancellationToken ct)
+    {
+        var args = new Dictionary<string, string> { ["room"] = a.Room.Title, ["name"] = actorName, ["time"] = a.ScheduledAt.ToString("O") };
+        if (reason is not null) args["reason"] = reason;
+        return notifications.NotifyAsync(recipientId, type, args,
+            new Dictionary<string, string> { ["appointmentId"] = a.Id.ToString(), ["roomId"] = a.RoomId.ToString() }, ct);
+    }
 
     private async Task EnsureActiveAsync(Guid userId, CancellationToken ct)
     {

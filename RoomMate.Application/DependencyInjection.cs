@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ITravelTimeService, TravelTimeService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<INotificationService, NotificationService>();
         return services;
     }
 }

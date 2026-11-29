@@ -14,6 +14,7 @@ public sealed class ReviewService(
     IReviewRepository reviews,
     IUserRepository users,
     IAuditLogRepository audit,
+    INotificationService notifications,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IReviewService
 {
@@ -42,7 +43,11 @@ public sealed class ReviewService(
         // Gửi trùng cùng lúc: ràng buộc ux_reviews_room_reviewer chặn bản thứ hai (409 qua ExceptionMiddleware).
         await unitOfWork.SaveChangesAsync(ct);
         await reviews.RefreshRoomRatingAsync(room.Id, ct);
-        return ToResponse(await FindAsync(review.Id, ct), userId);
+        var created = await FindAsync(review.Id, ct);
+        await notifications.NotifyAsync(room.Property.LandlordId, NotificationType.ReviewReceived,
+            new Dictionary<string, string> { ["room"] = room.Title, ["name"] = created.Reviewer.FullName, ["rating"] = rating.ToString() },
+            Data(created), ct);
+        return ToResponse(created, userId);
     }
 
     public async Task<ReviewResponse> UpdateAsync(Guid userId, Guid reviewId, ReviewRequest request, CancellationToken ct)
@@ -73,6 +78,8 @@ public sealed class ReviewService(
         review.LandlordRepliedAt = Now();
         review.UpdatedAt = Now();
         await unitOfWork.SaveChangesAsync(ct);
+        await notifications.NotifyAsync(review.ReviewerId, NotificationType.ReviewReplied,
+            new Dictionary<string, string> { ["room"] = review.Room.Title }, Data(review), ct);
         return ToResponse(review, landlordId);
     }
 
@@ -118,6 +125,9 @@ public sealed class ReviewService(
     private async Task<Review> FindAsync(Guid id, CancellationToken ct) => await reviews.GetAsync(id, ct) ?? throw NotFound();
 
     private static AppException NotFound() => new(404, "REVIEW_NOT_FOUND", "Review not found.");
+
+    private static Dictionary<string, string> Data(Review r) =>
+        new() { ["reviewId"] = r.Id.ToString(), ["roomId"] = r.RoomId.ToString() };
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
 

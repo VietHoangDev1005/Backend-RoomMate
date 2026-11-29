@@ -35,6 +35,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeDivisionSource Divisions { get; } = new();
 
     public FakeTravelTimeProvider Travel { get; } = new();
+    public FakePushSender Push { get; } = new();
 
     public string ConnectionString { get; private set; } = "";
 
@@ -99,6 +100,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IAdministrativeDivisionSource>(Divisions);
             services.RemoveAll<ITravelTimeProvider>();
             services.AddSingleton<ITravelTimeProvider>(Travel);
+            services.RemoveAll<IPushSender>();
+            services.AddSingleton<IPushSender>(Push);
         });
     }
 
@@ -238,5 +241,37 @@ public sealed class FakeTravelTimeProvider : ITravelTimeProvider
         var h = Math.Pow(Math.Sin(dLat / 2), 2)
                 + Math.Cos(a.Latitude * Math.PI / 180) * Math.Cos(b.Latitude * Math.PI / 180) * Math.Pow(Math.Sin(dLon / 2), 2);
         return 2 * r * Math.Asin(Math.Sqrt(h));
+    }
+}
+
+/// <summary>Firebase giả: ghi lại mọi tin đẩy; token nằm trong InvalidTokens được báo là không còn hợp lệ.</summary>
+public sealed class FakePushSender : IPushSender
+{
+    private readonly ConcurrentQueue<(string Token, PushMessage Message)> sent = new();
+
+    public bool IsConfigured => true;
+
+    public ConcurrentDictionary<string, bool> InvalidTokens { get; } = new();
+
+    public IReadOnlyCollection<(string Token, PushMessage Message)> Sent => sent;
+
+    public Task<List<string>> SendAsync(IReadOnlyList<string> tokens, PushMessage message, CancellationToken ct)
+    {
+        foreach (var token in tokens) sent.Enqueue((token, message));
+        return Task.FromResult(tokens.Where(InvalidTokens.ContainsKey).ToList());
+    }
+
+    /// <summary>Đợi tin đẩy tới token (job gửi đẩy chạy nền); null nếu hết thời gian.</summary>
+    public async Task<PushMessage?> WaitForAsync(string token, string type, TimeSpan? timeout = null)
+    {
+        var until = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(5));
+        while (DateTime.UtcNow < until)
+        {
+            var hit = sent.FirstOrDefault(x => x.Token == token && x.Message.Type == type);
+            if (hit.Message is not null) return hit.Message;
+            await Task.Delay(50);
+        }
+
+        return null;
     }
 }

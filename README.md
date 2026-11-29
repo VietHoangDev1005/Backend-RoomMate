@@ -222,7 +222,7 @@ Quy tắc (BR-32):
 
 `AppointmentStatusJob` (mỗi 5 phút, BR-33): lịch `Pending` đến giờ hẹn thành `Expired`; lịch `Confirmed` quá giờ hẹn 2 giờ
 thành `Completed`. Xác nhận lịch đã quá giờ cũng chuyển ngay sang `Expired`.
-Chưa làm (cùng FR-NOTI): báo cho bên còn lại khi lịch đổi trạng thái và nhắc lịch trước 2 giờ (FR-APT-05).
+Mỗi lần lịch đổi trạng thái đều báo cho bên còn lại; nhắc lịch trước 2 giờ (FR-APT-05) xem mục Thông báo.
 
 ## Đánh giá phòng (FR-REV-01 đến FR-REV-03, BR-34, BR-35)
 
@@ -236,6 +236,33 @@ Chưa làm (cùng FR-NOTI): báo cho bên còn lại khi lịch đổi trạng t
 
 Điểm trung bình chỉ tính đánh giá đang hiển thị và được ghi lại vào `rooms.rating_average`, `rooms.rating_count` sau mỗi lần
 viết, sửa, ẩn, hiện (dùng cho sắp xếp "đánh giá cao nhất").
+
+## Thông báo (FR-NOTI-01 đến FR-NOTI-03, FR-APT-05, BR-15, BR-38)
+
+Mỗi thông báo đi theo 3 bước: **lưu vào bảng `notifications`** (nội dung theo ngôn ngữ người nhận, NFR-16) → **gửi realtime**
+qua SignalR tới các kết nối đang mở → **xếp hàng đẩy FCM** (job nền `PushDispatchJob` gửi, request không phải chờ Firebase).
+
+| Endpoint | Việc |
+|---|---|
+| `GET /api/notifications?before=&limit=` | Trung tâm thông báo, mới nhất trước; tải tiếp bằng `before = nextBefore`; kèm `unreadCount` |
+| `GET /api/notifications/unread-count` | Số chưa đọc (badge) |
+| `POST /api/notifications/{id}/read`, `POST /api/notifications/read-all` | Đánh dấu đã đọc từng cái hoặc tất cả |
+| `PUT /api/users/me/push-token` | `{ refreshToken, fcmToken, platform: Android/Ios/Web }`: gắn token FCM vào **phiên đăng nhập của thiết bị này** |
+| `DELETE /api/users/me/push-token` | `{ refreshToken }`: thiết bị thôi nhận đẩy |
+| `GET/PUT /api/users/me/notification-settings` | `{ mutedTypes: [...] }`: tắt đẩy theo từng loại; thông báo trong app vẫn lưu (FR-NOTI-03) |
+
+**Realtime:** kết nối SignalR tới `/hubs/realtime` với access token (web gửi qua query `access_token`). Server đẩy sự kiện
+`notification` (cùng dạng một phần tử của `GET /api/notifications`). Mọi thao tác ghi vẫn đi qua REST API.
+
+**Đẩy FCM:** mỗi thiết bị nhận riêng (token lưu trên `refresh_tokens`), đăng xuất là thôi nhận; một máy chỉ thuộc phiên đăng
+nhập gần nhất; token Firebase báo không còn hợp lệ thì tự bị gỡ. Payload `data` luôn có `type`, `notificationId` và id để mở
+đúng màn hình (`appointmentId`, `roomId`, `reviewId`).
+
+Đang báo: lịch xem phòng (yêu cầu mới, xác nhận, từ chối, hủy, hết hạn, đã diễn ra kèm mời đánh giá), kết quả duyệt tin
+(duyệt, từ chối kèm lý do, tạm ẩn, mở lại), đánh giá mới và chủ trọ trả lời.
+`NotificationJob` (mỗi 5 phút): nhắc lịch xem phòng trước 2 giờ cho cả hai bên (FR-APT-05), nhắc chủ trọ xác nhận còn trống
+sau 30 ngày (BR-15, mỗi lần xác nhận nhắc tối đa một lần), xóa thông báo quá 90 ngày (BR-38).
+Đổi schema: `database/changes/004_muted_push_types.sql` (thêm cột `users.muted_push_types`).
 
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
 

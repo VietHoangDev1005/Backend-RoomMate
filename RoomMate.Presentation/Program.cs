@@ -13,6 +13,7 @@ using RoomMate.Infrastructure;
 using RoomMate.Infrastructure.DBContext;
 using RoomMate.Presentation.BackgroundServices;
 using RoomMate.Presentation.Middlewares;
+using RoomMate.Presentation.Realtime;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -82,6 +83,13 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         // 401 / 403 trả JSON cùng dạng với các lỗi khác.
         options.Events = new JwtBearerEvents
         {
+            // WebSocket của trình duyệt không gửi được header Authorization: SignalR gửi token qua query access_token, chỉ nhận ở /hubs.
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs")) context.Token = token;
+                return Task.CompletedTask;
+            },
             OnChallenge = async context =>
             {
                 context.HandleResponse();
@@ -97,6 +105,11 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 
+// ---------- Realtime (SignalR) và thông báo (FR-NOTI) ----------
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<PresenceTracker>();
+builder.Services.AddSingleton<IRealtimePublisher, SignalRRealtimePublisher>();
+
 // ---------- Job nền (BackgroundService, không dùng Hangfire) ----------
 builder.Services.AddSingleton<UnverifiedAccountCleanupJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UnverifiedAccountCleanupJob>());
@@ -108,6 +121,9 @@ builder.Services.AddSingleton<TravelTimeJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TravelTimeJob>());
 builder.Services.AddSingleton<AppointmentStatusJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<AppointmentStatusJob>());
+builder.Services.AddHostedService<PushDispatchJob>();
+builder.Services.AddSingleton<NotificationJob>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<NotificationJob>());
 
 // ---------- API ----------
 builder.Services.AddControllers();
@@ -127,6 +143,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<RealtimeHub>("/hubs/realtime");
 
 // ---------- /health: kiểm tra kết nối PostgreSQL ----------
 app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>

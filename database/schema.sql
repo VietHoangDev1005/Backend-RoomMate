@@ -143,6 +143,7 @@ CREATE TABLE users (
     failed_login_count  integer      NOT NULL DEFAULT 0 CHECK (failed_login_count >= 0),
     login_locked_until  timestamptz,
     last_login_at       timestamptz,
+    muted_push_types    text[]       NOT NULL DEFAULT '{}',
     created_at          timestamptz  NOT NULL DEFAULT now(),
     updated_at          timestamptz  NOT NULL DEFAULT now(),
     deleted_at          timestamptz,
@@ -156,6 +157,7 @@ CREATE TABLE users (
         (bank_bin IS NOT NULL AND bank_name IS NOT NULL AND bank_account_number IS NOT NULL AND bank_account_name IS NOT NULL))
 );
 COMMENT ON TABLE users IS 'Tài khoản (BR-01 đến BR-09). Có luôn tài khoản nhận tiền để sinh VietQR (FR-AUTH-07, BR-58).';
+COMMENT ON COLUMN users.muted_push_types IS 'Các loại thông báo đẩy người dùng đã tắt (FR-NOTI-03); thông báo trong app vẫn lưu.';
 COMMENT ON COLUMN users.email IS 'Duy nhất trong các tài khoản chưa xóa, không phân biệt hoa thường. Xóa tài khoản thì 24 giờ sau mới đăng ký lại được (kiểm tra ở service).';
 COMMENT ON COLUMN users.phone IS 'Di động Việt Nam theo E.164 (+84...), không xác minh OTP - BR-02.';
 COMMENT ON COLUMN users.is_verified IS 'false đến khi nhập đúng OTP đăng ký; tài khoản false quá 12 giờ bị job xóa hẳn - BR-09.';
