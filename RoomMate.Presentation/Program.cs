@@ -42,7 +42,6 @@ builder.Services.Configure<OpenRouteServiceSettings>(config.GetSection("OpenRout
 
 // ---------- Gemini (FR-AI). Thiếu key thì API vẫn chạy: các nút AI chuyển sang cách làm thường (BR-73) ----------
 builder.Services.Configure<GeminiSettings>(config.GetSection("Gemini"));
-builder.Services.Configure<ExternalAuthSettings>(config.GetSection("ExternalAuth"));
 // NFR-12: dashboard đọc hạn mức từ đúng khóa cấu hình của từng dịch vụ.
 builder.Services.Configure<QuotaSettings>(q =>
 {
@@ -53,6 +52,14 @@ builder.Services.Configure<QuotaSettings>(q =>
 });
 if (!(config.GetSection("Gemini").Get<GeminiSettings>() ?? new GeminiSettings()).IsConfigured)
     Console.WriteLine("[WARN] Gemini:ApiKey chưa được cấu hình: các tính năng AI sẽ dùng cách làm thường.");
+
+// ---------- Đăng nhập Google, Facebook (FR-AUTH-10). Thiếu key thì API vẫn chạy, nút tương ứng trả 503 ----------
+builder.Services.Configure<GoogleAuthSettings>(config.GetSection("GoogleAuth"));
+builder.Services.Configure<FacebookAuthSettings>(config.GetSection("FacebookAuth"));
+if (!(config.GetSection("GoogleAuth").Get<GoogleAuthSettings>() ?? new GoogleAuthSettings()).IsConfigured)
+    Console.WriteLine("[WARN] GoogleAuth:WebClientId chưa được cấu hình: đăng nhập bằng Google sẽ báo lỗi.");
+if (!(config.GetSection("FacebookAuth").Get<FacebookAuthSettings>() ?? new FacebookAuthSettings()).IsConfigured)
+    Console.WriteLine("[WARN] FacebookAuth:AppId/AppSecret chưa được cấu hình: đăng nhập bằng Facebook sẽ báo lỗi.");
 
 // ---------- Thanh toán đẩy tin qua SePay (FR-BOOST, BR-90 đến BR-94) ----------
 builder.Services.Configure<SePaySettings>(config.GetSection("SePay"));

@@ -17,12 +17,14 @@ namespace RoomMate.Infrastructure.ExternalServices;
 /// </summary>
 public sealed class ExternalLoginVerifier : IExternalLoginVerifier
 {
-    private readonly ExternalAuthSettings settings;
+    private readonly GoogleAuthSettings google;
+    private readonly FacebookAuthSettings fb;
     private readonly HttpClient http;
 
-    public ExternalLoginVerifier(IOptions<ExternalAuthSettings> options)
+    public ExternalLoginVerifier(IOptions<GoogleAuthSettings> googleOptions, IOptions<FacebookAuthSettings> facebookOptions)
     {
-        settings = options.Value;
+        google = googleOptions.Value;
+        fb = facebookOptions.Value;
         http = new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(15) })
         {
             BaseAddress = new Uri("https://graph.facebook.com/"),
@@ -32,8 +34,8 @@ public sealed class ExternalLoginVerifier : IExternalLoginVerifier
 
     public async Task<ExternalIdentity> VerifyGoogleAsync(string idToken, CancellationToken ct)
     {
-        var clientIds = settings.Google.ClientIds.Where(id => !string.IsNullOrWhiteSpace(id)).ToList();
-        if (clientIds.Count == 0) throw NotConfigured(ExternalLoginProvider.Google);
+        if (!google.IsConfigured) throw NotConfigured(ExternalLoginProvider.Google);
+        var clientIds = google.ClientIds;
         GoogleJsonWebSignature.Payload payload;
         try
         {
@@ -56,8 +58,7 @@ public sealed class ExternalLoginVerifier : IExternalLoginVerifier
 
     public async Task<ExternalIdentity> VerifyFacebookAsync(string accessToken, CancellationToken ct)
     {
-        var fb = settings.Facebook;
-        if (string.IsNullOrWhiteSpace(fb.AppId) || string.IsNullOrWhiteSpace(fb.AppSecret)) throw NotConfigured(ExternalLoginProvider.Facebook);
+        if (!fb.IsConfigured) throw NotConfigured(ExternalLoginProvider.Facebook);
         try
         {
             // 1. Token có hợp lệ và cấp cho đúng app RoomMate không (chặn token của app khác đem sang dùng).
