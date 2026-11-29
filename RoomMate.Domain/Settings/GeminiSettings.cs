@@ -3,7 +3,9 @@ namespace RoomMate.Domain.Settings;
 /// <summary>
 /// Gemini API cho FR-AI (mục "Gemini" trong appsettings). ApiKey là bí mật: chỉ để trong appsettings.Development.json hoặc biến
 /// môi trường Gemini__ApiKey, không commit (NFR-08). Lấy key ở Google AI Studio → Get API key.
-/// Đã thử ngày 28/11/2026: gemini-3.5-flash chạy trên gói miễn phí (~2 giây); gemini-2.5-flash không còn cấp cho tài khoản mới.
+/// Đo ngày 28/11/2026 trên gói miễn phí: gemini-3.5-flash-lite ~1 giây, gemini-3.1-flash-lite ~1,5 giây, cả hai trích đúng bộ lọc JSON;
+/// gemini-3.5-flash lúc cao điểm mất 23-36 giây (vượt timeout 10 giây của BR-73); gemini-2.5-flash không còn cấp cho tài khoản mới.
+/// Model ghi rõ phiên bản (không dùng bí danh "-latest") để kết quả không tự đổi khi Google cập nhật.
 /// </summary>
 public class GeminiSettings
 {
@@ -11,10 +13,10 @@ public class GeminiSettings
 
     public string BaseUrl { get; set; } = "https://generativelanguage.googleapis.com/v1beta/";
 
-    public string Model { get; set; } = "gemini-3.5-flash";
+    public string Model { get; set; } = "gemini-3.5-flash-lite";
 
     /// <summary>Model dự phòng khi model chính quá tải (503) hoặc hết hạn mức (429).</summary>
-    public string FallbackModel { get; set; } = "gemini-flash-lite-latest";
+    public string FallbackModel { get; set; } = "gemini-3.1-flash-lite";
 
     /// <summary>BR-73: quá 10 giây thì chuyển sang cách làm thường.</summary>
     public int TimeoutSeconds { get; set; } = 10;
