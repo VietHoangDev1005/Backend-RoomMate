@@ -11,6 +11,7 @@ namespace RoomMate.Presentation.BackgroundServices;
 public sealed class WardSyncJob(
     IServiceScopeFactory scopeFactory,
     IOptions<WardSyncSettings> options,
+    JobMonitor monitor,
     ILogger<WardSyncJob> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -19,14 +20,7 @@ public sealed class WardSyncJob(
         using var timer = new PeriodicTimer(TimeSpan.FromHours(Math.Max(1, options.Value.IntervalHours)));
         do
         {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Ward sync failed; the current ward list is kept");
-            }
+            await monitor.RunAsync(nameof(WardSyncJob), () => RunOnceAsync(stoppingToken), stoppingToken);
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }

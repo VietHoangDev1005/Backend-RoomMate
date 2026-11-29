@@ -38,6 +38,8 @@ jobs:
     env:
       ROOMMATE_TEST_DB: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=postgres
       ConnectionStrings__Redis: localhost:6379,abortConnect=False
+      # Test dùng Redis container ở trên thay cho bộ nhớ, để kiểm tra RedisOtpStore thật.
+      ROOMMATE_TEST_REDIS: "1"
       DOTNET_NOLOGO: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 

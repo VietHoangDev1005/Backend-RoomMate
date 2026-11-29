@@ -23,6 +23,9 @@ public sealed class ChatService(
     public const string ReadEvent = "read";
     public const int MaxPageSize = 100;
 
+    /// <summary>BR-36: tin phòng có báo cáo đang mở từ chừng này người khác nhau thì tự chuyển Tạm ẩn chờ Admin xử lý.</summary>
+    public const int AutoHideReporters = 5;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<(ConversationResponse Conversation, bool Created)> StartRoomInquiryAsync(Guid tenantId, Guid roomId, CancellationToken ct)
@@ -159,12 +162,32 @@ public sealed class ChatService(
         };
         chat.AddReport(report);
         await unitOfWork.SaveChangesAsync(ct);
+        if (type == ReportTargetType.Room) await AutoHideRoomAsync(Guid.Parse(targetId), now, ct);
         return new ReportResponse(report.Id, type, targetId, reason, report.Status, now);
     }
 
     // ----- Hỗ trợ -----
 
-    /// <summary>Chỉ báo cáo được thứ mình thấy: hội thoại hoặc tin nhắn mình tham gia, người dùng khác còn tồn tại.</summary>
+    /// <summary>
+    /// BR-36: đủ người báo cáo thì ẩn tin, báo chủ trọ. ReviewedById = null đánh dấu tin do hệ thống ẩn: Admin bỏ qua báo cáo
+    /// thì tin tự mở lại (xem AdminReportService).
+    /// </summary>
+    private async Task AutoHideRoomAsync(Guid roomId, DateTime now, CancellationToken ct)
+    {
+        if (await chat.CountOpenReportersAsync(ReportTargetType.Room, roomId.ToString(), ct) < AutoHideReporters) return;
+        var room = await chat.GetReportableRoomAsync(roomId, ct);
+        if (room is not { ApprovalStatus: ApprovalStatus.Approved }) return;
+
+        room.ApprovalStatus = ApprovalStatus.Suspended;
+        room.ReviewedAt = now;
+        room.ReviewedById = null;
+        await unitOfWork.SaveChangesAsync(ct);
+        await notifications.NotifyAsync(room.Property.LandlordId, NotificationType.ListingSuspended,
+            new Dictionary<string, string> { ["room"] = room.Title, ["reason"] = "reported by several users, waiting for review" },
+            new Dictionary<string, string> { ["roomId"] = room.Id.ToString() }, ct);
+    }
+
+    /// <summary>Chỉ báo cáo được thứ mình thấy: hội thoại hoặc tin nhắn mình tham gia, tin phòng và đánh giá đang hiển thị, người dùng khác còn tồn tại.</summary>
     private async Task EnsureReportableAsync(Guid userId, string type, string targetId, CancellationToken ct)
     {
         var found = type switch
@@ -172,6 +195,11 @@ public sealed class ChatService(
             ReportTargetType.Conversation => Guid.TryParse(targetId, out var cid) && await IsParticipantAsync(cid),
             ReportTargetType.Message => long.TryParse(targetId, out var mid)
                 && await chat.GetMessageConversationIdAsync(mid, ct) is { } conversationId && await IsParticipantAsync(conversationId),
+            // Tin đang hiển thị của người khác; đánh giá đang hiển thị của người khác.
+            ReportTargetType.Room => Guid.TryParse(targetId, out var rid)
+                && await chat.GetReportableRoomAsync(rid, ct) is { ApprovalStatus: ApprovalStatus.Approved } room && room.Property.LandlordId != userId,
+            ReportTargetType.Review => Guid.TryParse(targetId, out var vid)
+                && await chat.GetVisibleReviewAsync(vid, ct) is { } review && review.ReviewerId != userId,
             _ => Guid.TryParse(targetId, out var uid) && uid != userId && await users.GetByIdAsync(uid, ct) is not null,
         };
         if (!found) throw new AppException(404, "REPORT_TARGET_NOT_FOUND", "The reported item was not found.");
@@ -232,7 +260,7 @@ public sealed class ChatService(
     }
 
     // BR-08: tài khoản đã xóa hiện "Deleted user".
-    private static PersonSummary Person(User u) =>
+    internal static PersonSummary Person(User u) =>
         new(u.Id, u.DeletedAt is null ? u.FullName : UserService.DeletedUserName, u.DeletedAt is null ? u.AvatarUrl : null);
 
     private static ChatMessageResponse ToResponse(Message m) =>

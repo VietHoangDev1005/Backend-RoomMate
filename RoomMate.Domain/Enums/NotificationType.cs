@@ -21,10 +21,13 @@ public static class NotificationType
     public const string ReviewReceived = nameof(ReviewReceived);
     public const string ReviewReplied = nameof(ReviewReplied);
 
+    /// <summary>BR-82: chỉ gửi đẩy (người bị khóa không mở được app để xem trung tâm thông báo).</summary>
+    public const string AccountLocked = nameof(AccountLocked);
+
     public static readonly string[] All =
     [
         NewMessage, AppointmentRequested, AppointmentConfirmed, AppointmentRejected, AppointmentCancelled, AppointmentExpired,
         AppointmentCompleted, AppointmentReminder, ListingApproved, ListingRejected, ListingSuspended, ListingReopened,
-        ConfirmAvailableReminder, ReviewReceived, ReviewReplied,
+        ConfirmAvailableReminder, ReviewReceived, ReviewReplied, AccountLocked,
     ];
 }

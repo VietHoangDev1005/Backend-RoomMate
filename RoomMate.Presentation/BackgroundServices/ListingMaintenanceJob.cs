@@ -10,6 +10,7 @@ namespace RoomMate.Presentation.BackgroundServices;
 public sealed class ListingMaintenanceJob(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
+    JobMonitor monitor,
     ILogger<ListingMaintenanceJob> logger) : BackgroundService
 {
     public const int AutoHideAfterDays = 45;
@@ -20,14 +21,7 @@ public sealed class ListingMaintenanceJob(
         using var timer = new PeriodicTimer(Interval);
         do
         {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Listing maintenance failed");
-            }
+            await monitor.RunAsync(nameof(ListingMaintenanceJob), () => RunOnceAsync(stoppingToken), stoppingToken);
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }

@@ -49,4 +49,12 @@ public interface IChatRepository
     Task<bool> HasOpenReportAsync(Guid reporterId, string targetType, string targetId, CancellationToken ct);
 
     void AddReport(Report report);
+
+    /// <summary>Tin phòng kèm dãy trọ, có theo dõi thay đổi (để tự ẩn theo BR-36).</summary>
+    Task<Room?> GetReportableRoomAsync(Guid roomId, CancellationToken ct);
+
+    Task<Review?> GetVisibleReviewAsync(Guid reviewId, CancellationToken ct);
+
+    /// <summary>Số người khác nhau đang có báo cáo mở cho đối tượng.</summary>
+    Task<int> CountOpenReportersAsync(string targetType, string targetId, CancellationToken ct);
 }

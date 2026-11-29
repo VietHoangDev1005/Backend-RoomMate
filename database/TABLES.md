@@ -75,7 +75,7 @@ Một bảng cho cả 3 vai trò: người thuê, chủ trọ, admin.
 
 | Trường | Ý nghĩa |
 |---|---|
-| `role` | `Tenant` (người thuê), `Landlord` (chủ trọ), `Admin`. |
+| `role` | `Tenant` (người thuê), `Landlord` (chủ trọ), `Staff` (nhân viên CSKH, do Admin tạo), `Admin`. |
 | `email` | Email đăng nhập, không phân biệt hoa thường, duy nhất trong các tài khoản chưa xóa. Xóa tài khoản xong 24 giờ sau mới đăng ký lại được email đó (kiểm tra ở service). |
 | `phone` | SĐT di động VN dạng `+84xxxxxxxxx`. Chủ trọ bắt buộc có (BR-02). Không xác minh OTP. Duy nhất nếu có. |
 | `password_hash` | Mật khẩu đã băm. Không bao giờ lưu mật khẩu gốc. |

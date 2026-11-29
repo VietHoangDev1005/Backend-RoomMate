@@ -1,3 +1,4 @@
+using RoomMate.Application.RepositoryInterfaces;
 using RoomMate.Domain.DTO.RequestModel;
 using RoomMate.Domain.DTO.ResponseModel;
 
@@ -44,4 +45,39 @@ public interface IAdminCatalogService
     /// Một dòng sai là bỏ cả file (400 kèm số dòng).
     /// </summary>
     Task<CampusImportResult> ImportCampusesAsync(Guid adminId, string csv, CancellationToken ct);
+}
+
+/// <summary>FR-ADM-02 dashboard (Admin và Staff), FR-ADM-08 nhật ký thao tác (chỉ Admin).</summary>
+public interface IAdminDashboardService
+{
+    Task<DashboardResponse> GetAsync(CancellationToken ct);
+
+    Task<PagedResponse<AuditLogResponse>> GetAuditLogsAsync(AuditLogFilter filter, int page, CancellationToken ct);
+}
+
+/// <summary>
+/// FR-ADM-06, BR-07, BR-82: tìm, xem, khóa và mở khóa người dùng. Staff chỉ khóa được Người thuê và Chủ trọ; chỉ Admin
+/// khóa được Staff và tạo tài khoản Staff; không ai khóa được Admin hay tự khóa mình qua API.
+/// </summary>
+public interface IAdminUserService
+{
+    Task<PagedResponse<AdminUserResponse>> SearchAsync(string? query, string? role, string? status, int page, CancellationToken ct);
+
+    Task<AdminUserDetailResponse> GetAsync(Guid userId, CancellationToken ct);
+
+    Task<AdminUserResponse> LockAsync(Guid actorId, bool actorIsAdmin, Guid userId, LockUserRequest request, CancellationToken ct);
+
+    Task<AdminUserResponse> UnlockAsync(Guid actorId, bool actorIsAdmin, Guid userId, CancellationToken ct);
+
+    Task<AdminUserResponse> CreateStaffAsync(Guid adminId, CreateStaffRequest request, CancellationToken ct);
+}
+
+/// <summary>FR-ADM-05, BR-36: danh sách đối tượng bị báo cáo, xem chi tiết, xử lý một lần cho mọi báo cáo đang mở.</summary>
+public interface IAdminReportService
+{
+    Task<PagedResponse<ReportGroupResponse>> GetOpenAsync(string? targetType, int page, CancellationToken ct);
+
+    Task<ReportDetailResponse> GetAsync(string targetType, string targetId, CancellationToken ct);
+
+    Task<ResolveReportResult> ResolveAsync(Guid actorId, bool actorIsAdmin, string targetType, string targetId, ResolveReportRequest request, CancellationToken ct);
 }

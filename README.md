@@ -291,7 +291,7 @@ sau 30 ngày (BR-15, mỗi lần xác nhận nhắc tối đa một lần), xóa
 | `POST /api/conversations/{id}/messages` | `{ content?, imageUrls? }`: chữ tối đa 2.000 ký tự, tối đa 5 ảnh https JPG/PNG/WEBP (BR-31) |
 | `POST /api/conversations/{id}/read` | `{ lastMessageId }`: đã xem tới tin này (không lùi mốc) |
 | `POST/DELETE /api/users/{userId}/block`, `GET /api/users/me/blocks` | Chặn, bỏ chặn: người bị chặn không gửi được tin cho người chặn (BR-31) |
-| `POST /api/reports` | `{ targetType: Conversation/Message/User, targetId, reason, description? }`; mỗi người một báo cáo đang mở cho cùng đối tượng (BR-36) |
+| `POST /api/reports` | `{ targetType: Room/User/Review/Message/Conversation, targetId, reason, description? }`; chỉ báo cáo được tin phòng, đánh giá đang hiển thị của người khác, hội thoại và tin nhắn mình tham gia; mỗi người một báo cáo đang mở cho cùng đối tượng; tin phòng có 5 người báo cáo thì tự Tạm ẩn và báo chủ trọ (BR-36) |
 
 **Realtime** (SignalR `/hubs/realtime`): sự kiện `message` tới cả hai bên khi có tin mới, `read` tới bên kia khi một bên xem.
 **Thông báo đẩy** (FR-CHAT-03): chỉ khi người nhận không có kết nối realtime nào (app đang đóng); tin chat không lưu vào
@@ -300,7 +300,7 @@ FR-RPT / FR-ADM-05.
 
 ## Admin duyệt tin và danh mục (FR-ADM-01, 03, 04, 07)
 
-Mọi endpoint `/api/admin/*` chỉ cho tài khoản vai trò Admin (vai trò khác nhận 403). Admin đăng nhập bằng `POST /api/auth/login`.
+Duyệt tin dành cho Admin và Staff; danh mục chỉ Admin (xem bảng phân quyền ở mục dưới). Đăng nhập bằng `POST /api/auth/login`.
 Mỗi thao tác ghi `audit_logs` (ai, lúc nào, đối tượng, lý do) cùng lần lưu với thay đổi (BR-81).
 
 | Endpoint | Việc |
@@ -318,6 +318,42 @@ Mỗi thao tác ghi `audit_logs` (ai, lúc nào, đối tượng, lý do) cùng 
 | `GET /api/campuses?q=` | Công khai: cơ sở trường chưa ẩn, gõ không dấu vẫn tìm được |
 
 Chưa làm: tính lại thời gian đi khi thêm hoặc dời cơ sở trường (BR-23) và thông báo kết quả duyệt cho chủ trọ (làm cùng FR-NOTI).
+
+## Trang quản trị: Admin và Staff (FR-ADM-02, 05, 06, 08, 09)
+
+Vai trò **Staff** (nhân viên chăm sóc khách hàng) đỡ việc cho Admin: duyệt tin, xử lý báo cáo, khóa người dùng vi phạm. Staff không
+tự đăng ký được; Admin tạo bằng `POST /api/admin/staff`. Mọi thao tác của Admin và Staff ghi `audit_logs` kèm người làm (BR-81).
+
+| Chức năng | Admin | Staff |
+|---|---|---|
+| Dashboard | Có | Có |
+| Duyệt, từ chối, tạm ẩn, mở lại tin; ẩn/hiện đánh giá | Có | Có |
+| Xử lý báo cáo vi phạm | Có | Có |
+| Tìm, xem người dùng; khóa, mở khóa Người thuê và Chủ trọ | Có | Có |
+| Khóa, mở khóa Staff; tạo Staff | Có | Không |
+| Danh mục tiện ích, trường; đồng bộ xã/phường | Có | Không |
+| Nhật ký thao tác, tình trạng job nền | Có | Không |
+
+Không ai khóa được tài khoản Admin hay tự khóa mình qua API (403 `USER_PROTECTED`). Staff bị khóa mất quyền ngay, không đợi access token hết hạn.
+
+| Endpoint | Việc |
+|---|---|
+| `GET /api/admin/dashboard` | Người dùng theo vai trò, mới trong 7 và 30 ngày; tin theo trạng thái duyệt và trạng thái phòng, số tin chờ duyệt; số báo cáo đang mở; lượt gọi Gemini, OpenRouteService, email hôm nay (giờ Việt Nam) so với hạn mức, `warning` khi từ 80% (NFR-12) |
+| `GET /api/admin/users?q=&role=&status=&page=` | Tìm theo tên (gõ không dấu được), email hoặc số điện thoại, 20 người mỗi trang |
+| `GET /api/admin/users/{id}` | Hồ sơ, tin đăng (chủ trọ), số báo cáo đang mở nhắm vào người này |
+| `POST /api/admin/users/{id}/lock` | `{ reason }` bắt buộc (BR-82): người bị khóa nhận thông báo đẩy và thấy lý do khi đăng nhập, không đăng nhập hay làm mới phiên được nữa, tin của chủ trọ ngừng hiển thị (BR-07) |
+| `POST /api/admin/users/{id}/unlock` | Mở khóa |
+| `POST /api/admin/staff` | Chỉ Admin: `{ email, fullName, password, phone?, language? }` tạo tài khoản Staff đã xác minh; Staff tự đổi mật khẩu sau khi đăng nhập |
+| `GET /api/admin/reports?targetType=&page=` | Đối tượng có báo cáo đang mở, nhiều lượt báo cáo lên đầu; mỗi dòng kèm tóm tắt nội dung, người đăng, số lượt theo lý do |
+| `GET /api/admin/reports/{targetType}/{targetId}` | Đối tượng và mọi báo cáo về nó (cả đã xử lý) |
+| `POST /api/admin/reports/{targetType}/{targetId}/resolve` | `{ action, note }` đóng mọi báo cáo đang mở của đối tượng. `None`: bỏ qua (tin bị hệ thống tự ẩn thì mở lại). `HideContent`: tạm ẩn tin phòng, ẩn đánh giá hoặc tin nhắn. `LockUser`: khóa người đăng. `note` bắt buộc khi ẩn hoặc khóa, dùng làm lý do gửi người bị xử lý |
+| `GET /api/admin/audit-logs?actorId=&action=&targetType=&targetId=&from=&to=&page=` | Chỉ Admin: nhật ký, mới nhất trước, 50 dòng mỗi trang |
+| `GET /api/admin/jobs` | Chỉ Admin: lần chạy gần nhất, kết quả, lỗi, số lượt chạy và lỗi của từng job nền kể từ khi API khởi động |
+
+Hành động hợp lệ theo loại: tin phòng, đánh giá, tin nhắn có cả 3; người dùng có `None` và `LockUser`; hội thoại chỉ `None` (đọc rồi
+xử lý tin nhắn hoặc người dùng cụ thể). Hạn mức email đặt ở `SmtpSettings:DailySendLimit` (mặc định 500).
+
+Chưa làm: báo cáo hồ sơ ở ghép (làm cùng FR-RM); gửi thông báo cho Admin khi hạn mức đạt 80% (hiện chỉ hiện trên dashboard).
 
 ## Danh mục tỉnh/thành, xã/phường tự đồng bộ
 

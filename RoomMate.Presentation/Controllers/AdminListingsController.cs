@@ -7,9 +7,9 @@ using RoomMate.Domain.Enums;
 
 namespace RoomMate.Presentation.Controllers;
 
-/// <summary>FR-ADM-01, FR-ADM-03, FR-ADM-04: hàng chờ duyệt tin. Chỉ tài khoản Admin; vai trò khác nhận 403.</summary>
+/// <summary>FR-ADM-01, FR-ADM-03, FR-ADM-04: hàng chờ duyệt tin. Admin và Staff (CSKH); vai trò khác nhận 403.</summary>
 [ApiController]
-[Authorize(Roles = UserRole.Admin)]
+[Authorize(Roles = UserRole.AdminOrStaff)]
 [Route("api/admin/rooms")]
 public sealed class AdminListingsController(IAdminReviewService review) : ControllerBase
 {

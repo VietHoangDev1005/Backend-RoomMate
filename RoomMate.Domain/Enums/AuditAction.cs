@@ -14,6 +14,11 @@ public static class AuditAction
     public const string ImportCampuses = nameof(ImportCampuses);
     public const string HideReview = nameof(HideReview);
     public const string ShowReview = nameof(ShowReview);
+    public const string LockUser = nameof(LockUser);
+    public const string UnlockUser = nameof(UnlockUser);
+    public const string CreateStaff = nameof(CreateStaff);
+    public const string HideMessage = nameof(HideMessage);
+    public const string ResolveReport = nameof(ResolveReport);
 }
 
 public static class AuditTarget
@@ -22,4 +27,9 @@ public static class AuditTarget
     public const string Amenity = nameof(Amenity);
     public const string Campus = nameof(Campus);
     public const string Review = nameof(Review);
+    public const string User = nameof(User);
+    public const string Message = nameof(Message);
+
+    /// <summary>target_id = "{targetType}:{targetId}" của đối tượng bị báo cáo; một lần xử lý đóng mọi báo cáo đang mở của nó.</summary>
+    public const string Report = nameof(Report);
 }

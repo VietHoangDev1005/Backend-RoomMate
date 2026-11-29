@@ -16,6 +16,9 @@ public static class DependencyInjection
         services.AddScoped<IWardSyncService, WardSyncService>();
         services.AddScoped<IAdminReviewService, AdminReviewService>();
         services.AddScoped<IAdminCatalogService, AdminCatalogService>();
+        services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+        services.AddScoped<IAdminUserService, AdminUserService>();
+        services.AddScoped<IAdminReportService, AdminReportService>();
         services.AddScoped<IRoomSearchService, RoomSearchService>();
         services.AddScoped<ITravelTimeService, TravelTimeService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
