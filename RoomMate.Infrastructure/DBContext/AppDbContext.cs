@@ -1556,6 +1556,14 @@ public partial class AppDbContext : DbContext
                 .HasDefaultValueSql("'{}'::text[]")
                 .HasComment("Các loại thông báo đẩy người dùng đã tắt (FR-NOTI-03); thông báo trong app vẫn lưu.")
                 .HasColumnName("muted_push_types");
+            entity.Property(e => e.GoogleId)
+                .HasMaxLength(64)
+                .HasComment("Mã người dùng Google (claim sub của ID token) - FR-AUTH-10.")
+                .HasColumnName("google_id");
+            entity.Property(e => e.FacebookId)
+                .HasMaxLength(64)
+                .HasComment("Mã người dùng Facebook của app (user_id trong debug_token) - FR-AUTH-10.")
+                .HasColumnName("facebook_id");
             entity.Property(e => e.PasswordHash)
                 .HasMaxLength(256)
                 .HasColumnName("password_hash");
