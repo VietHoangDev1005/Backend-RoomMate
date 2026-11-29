@@ -6,7 +6,7 @@ namespace RoomMate.Presentation.BackgroundServices;
 /// BR-22, BR-23, BR-24: mỗi 30 phút cập nhật khoảng cách đường chim bay của dãy trọ chờ tính và gọi OpenRouteService cho một lô
 /// dãy trọ. ORS lỗi hoặc hết hạn mức ngày thì tạm dừng tới 0:00 hôm sau (giờ Việt Nam). Lần đầu chạy khi API khởi động.
 /// </summary>
-public sealed class TravelTimeJob(IServiceScopeFactory scopeFactory, ILogger<TravelTimeJob> logger) : BackgroundService
+public sealed class TravelTimeJob(IServiceScopeFactory scopeFactory, JobMonitor monitor, ILogger<TravelTimeJob> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(30);
 
@@ -15,14 +15,7 @@ public sealed class TravelTimeJob(IServiceScopeFactory scopeFactory, ILogger<Tra
         using var timer = new PeriodicTimer(Interval);
         do
         {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Travel time job failed");
-            }
+            await monitor.RunAsync(nameof(TravelTimeJob), () => RunOnceAsync(stoppingToken), stoppingToken);
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
