@@ -17,6 +17,8 @@ namespace RoomMate.Application.Services;
 /// </summary>
 public sealed class InvoiceService(
     IInvoiceRepository invoices,
+    IExpenseRepository expenses,
+    IAuditLogRepository audit,
     ITenancyRepository tenancies,
     IUserRepository users,
     INotificationService notifications,
@@ -246,6 +248,17 @@ public sealed class InvoiceService(
         invoice.CancelledAt = now;
         invoice.UpdatedAt = now;
         foreach (var p in invoice.InvoicePayments.Where(p => p.Status == PaymentStatus.Pending)) p.Status = PaymentStatus.Rejected;
+        // BR-63: hóa đơn bị hủy thì chi tiêu chia hóa đơn đó cũng bị hủy (ghi lịch sử BR-66).
+        foreach (var e in await expenses.GetForInvoiceAsync(invoice.Id, ct))
+        {
+            e.DeletedAt = now;
+            e.UpdatedAt = now;
+            audit.Add(new AuditLog
+            {
+                ActorId = userId, Action = AuditAction.DeleteExpense, TargetType = AuditTarget.SharedExpense, TargetId = e.Id.ToString(),
+                Reason = "Invoice cancelled", CreatedAt = now,
+            });
+        }
         await unitOfWork.SaveChangesAsync(ct);
         return ToResponse(invoice, tenancy, userId, await PayoutAsync(tenancy, ct));
     }
