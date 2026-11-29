@@ -171,8 +171,8 @@ public sealed class AuthRegistrationTests(ApiFactory api) : ApiTestBase(api)
         for (var left = 4; left >= 1; left--)
         {
             var res = await Verify(email, wrong);
-            var body = await AssertError(res, HttpStatusCode.BadRequest, "OTP_INCORRECT");
-            Assert.Contains($"You have {left} attempt", body.GetProperty("message").GetString());
+            await AssertError(res, HttpStatusCode.BadRequest, "OTP_INCORRECT");
+            Assert.Contains($"You have {left} attempt", await MessageOf(res));
         }
 
         await AssertError(await Verify(email, wrong), HttpStatusCode.BadRequest, "OTP_ATTEMPTS_EXCEEDED");
@@ -355,8 +355,8 @@ public sealed class AuthRegistrationTests(ApiFactory api) : ApiTestBase(api)
 
         // Redis tăng lượt nguyên tử trước khi so mã: trong 30 lần đoán song song chỉ đúng 5 lần được so, còn lại bị chặn.
         Assert.All(results, r => Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode));
-        var bodies = await Task.WhenAll(results.Select(Json));
-        Assert.Equal(5, bodies.Count(b => b.GetProperty("message").GetString()!.StartsWith("Incorrect verification code")));
+        var messages = await Task.WhenAll(results.Select(MessageOf));
+        Assert.Equal(5, messages.Count(m => m.StartsWith("Incorrect verification code")));
         // Mã đúng cũng không dùng được nữa.
         await AssertError(await Verify(email, code), HttpStatusCode.BadRequest, "OTP_ATTEMPTS_EXCEEDED");
     }

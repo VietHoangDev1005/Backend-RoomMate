@@ -112,7 +112,7 @@ public sealed class WardSyncTests(ApiFactory api) : ApiTestBase(api)
     public async Task Only_admins_can_trigger_a_sync()
     {
         var tenant = AccessOf(await CreateVerifiedAccount(NewEmail()));
-        Assert.Equal(HttpStatusCode.Forbidden, (await Post("/api/admin/locations/sync", null, accessToken: tenant)).StatusCode);
+        await AssertError(await Post("/api/admin/locations/sync", null, accessToken: tenant), HttpStatusCode.Forbidden, "FORBIDDEN");
 
         var email = NewEmail();
         await CreateVerifiedAccount(email);

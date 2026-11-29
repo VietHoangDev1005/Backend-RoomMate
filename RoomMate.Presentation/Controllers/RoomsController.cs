@@ -53,7 +53,7 @@ public sealed class RoomsController(IRoomSearchService rooms) : ControllerBase
     /// <summary>Lưu tin (tối đa 200, BR-37). Lưu lại tin đã lưu không lỗi.</summary>
     [HttpPut("api/users/me/saved-rooms/{roomId:guid}")]
     [Authorize]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Save(Guid roomId, CancellationToken ct)
     {
         await rooms.SaveAsync(UserId(), roomId, ct);
@@ -62,7 +62,7 @@ public sealed class RoomsController(IRoomSearchService rooms) : ControllerBase
 
     [HttpDelete("api/users/me/saved-rooms/{roomId:guid}")]
     [Authorize]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Unsave(Guid roomId, CancellationToken ct)
     {
         await rooms.UnsaveAsync(UserId(), roomId, ct);

@@ -57,11 +57,11 @@ public sealed class NotificationTests(ApiFactory api) : ApiTestBase(api)
         Assert.Equal(JsonValueKind.Null, second.GetProperty("nextBefore").ValueKind);
 
         var oneId = first.GetProperty("items")[0].GetProperty("id").GetString();
-        Assert.Equal(HttpStatusCode.NoContent, (await Post($"/api/notifications/{oneId}/read", null, accessToken: s.Landlord)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post($"/api/notifications/{oneId}/read", null, accessToken: s.Landlord)).StatusCode);
         Assert.Equal(2, (await Json(await Send(HttpMethod.Get, "/api/notifications/unread-count", null, s.Landlord))).GetProperty("unreadCount").GetInt32());
         await AssertError(await Post($"/api/notifications/{oneId}/read", null, accessToken: s.Tenant), HttpStatusCode.NotFound, "NOTIFICATION_NOT_FOUND");
 
-        Assert.Equal(HttpStatusCode.NoContent, (await Post("/api/notifications/read-all", null, accessToken: s.Landlord)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post("/api/notifications/read-all", null, accessToken: s.Landlord)).StatusCode);
         Assert.Equal(0, (await Json(await Send(HttpMethod.Get, "/api/notifications/unread-count", null, s.Landlord))).GetProperty("unreadCount").GetInt32());
     }
 
@@ -248,7 +248,7 @@ public sealed class NotificationTests(ApiFactory api) : ApiTestBase(api)
     }
 
     private async Task RegisterDevice(JsonElement session, string fcmToken, string platform) =>
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Put, "/api/users/me/push-token",
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, "/api/users/me/push-token",
             new { refreshToken = RefreshOf(session), fcmToken, platform }, AccessOf(session))).StatusCode);
 
     private async Task<JsonElement> Latest(string token) =>

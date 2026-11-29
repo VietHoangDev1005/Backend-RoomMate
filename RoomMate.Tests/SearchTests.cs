@@ -237,9 +237,9 @@ public sealed class SearchTests(ApiFactory api) : ApiTestBase(api)
         var user = AccessOf(await CreateVerifiedAccount(email));
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Put, $"/api/users/me/saved-rooms/{room}", null, null)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Put, $"/api/users/me/saved-rooms/{room}", null, user)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Put, $"/api/users/me/saved-rooms/{room}", null, user)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Put, $"/api/users/me/saved-rooms/{gone}", null, user)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"/api/users/me/saved-rooms/{room}", null, user)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"/api/users/me/saved-rooms/{room}", null, user)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"/api/users/me/saved-rooms/{gone}", null, user)).StatusCode);
         await AssertError(await Send(HttpMethod.Put, $"/api/users/me/saved-rooms/{await CreateRoom(landlord, propertyId)}", null, user),
             HttpStatusCode.NotFound, "ROOM_NOT_FOUND");
         Assert.True((await Json(await Send(HttpMethod.Get, $"/api/rooms/{room}", null, user))).GetProperty("isSaved").GetBoolean());
@@ -253,7 +253,7 @@ public sealed class SearchTests(ApiFactory api) : ApiTestBase(api)
         Assert.False(available[gone]);
         Assert.True(available[room]);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Delete, $"/api/users/me/saved-rooms/{room}", null, user)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, $"/api/users/me/saved-rooms/{room}", null, user)).StatusCode);
         Assert.Equal(1, (await Json(await Send(HttpMethod.Get, "/api/users/me/saved-rooms", null, user))).GetArrayLength());
 
         // Tối đa 200 tin.

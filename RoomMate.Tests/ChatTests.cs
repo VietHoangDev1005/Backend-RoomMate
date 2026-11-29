@@ -90,7 +90,7 @@ public sealed class ChatTests(ApiFactory api) : ApiTestBase(api)
         var s = await Setup();
         var id = await Start(s);
         var device = "fcm-chat-" + Guid.NewGuid().ToString("N");
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Put, "/api/users/me/push-token",
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, "/api/users/me/push-token",
             new { refreshToken = RefreshOf(s.LandlordSession), fcmToken = device, platform = "Android" }, s.Landlord)).StatusCode);
 
         // Chủ trọ chưa mở app: nhận thông báo đẩy, không lưu vào trung tâm thông báo.
@@ -129,8 +129,8 @@ public sealed class ChatTests(ApiFactory api) : ApiTestBase(api)
     {
         var s = await Setup();
         var id = await Start(s);
-        Assert.Equal(HttpStatusCode.NoContent, (await Post($"/api/users/{s.TenantId}/block", null, accessToken: s.Landlord)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await Post($"/api/users/{s.TenantId}/block", null, accessToken: s.Landlord)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post($"/api/users/{s.TenantId}/block", null, accessToken: s.Landlord)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post($"/api/users/{s.TenantId}/block", null, accessToken: s.Landlord)).StatusCode);
 
         await AssertError(await Post($"/api/conversations/{id}/messages", new { content = "Alo" }, accessToken: s.Tenant), HttpStatusCode.Forbidden, "BLOCKED_BY_USER");
         Assert.True((await Json(await Send(HttpMethod.Get, $"/api/conversations/{id}", null, s.Tenant))).GetProperty("blockedMe").GetBoolean());
@@ -139,7 +139,7 @@ public sealed class ChatTests(ApiFactory api) : ApiTestBase(api)
         Assert.Equal(HttpStatusCode.Created, (await Post($"/api/conversations/{id}/messages", new { content = "Phòng đã cho thuê" }, accessToken: s.Landlord)).StatusCode);
         Assert.Single((await Json(await Send(HttpMethod.Get, "/api/users/me/blocks", null, s.Landlord))).EnumerateArray());
 
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Delete, $"/api/users/{s.TenantId}/block", null, s.Landlord)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, $"/api/users/{s.TenantId}/block", null, s.Landlord)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await Post($"/api/conversations/{id}/messages", new { content = "Alo" }, accessToken: s.Tenant)).StatusCode);
         await AssertError(await Post($"/api/users/{s.TenantId}/block", null, accessToken: s.Tenant), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
         await AssertError(await Post($"/api/users/{Guid.NewGuid()}/block", null, accessToken: s.Tenant), HttpStatusCode.NotFound, "USER_NOT_FOUND");

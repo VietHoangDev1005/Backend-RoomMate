@@ -54,7 +54,7 @@ public sealed class ChatController(IChatService chat) : ControllerBase
         Ok(await chat.MarkReadAsync(UserId(), id, request, ct));
 
     [HttpPost("api/users/{userId:guid}/block")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Block(Guid userId, CancellationToken ct)
     {
         await chat.BlockAsync(UserId(), userId, ct);
@@ -62,7 +62,7 @@ public sealed class ChatController(IChatService chat) : ControllerBase
     }
 
     [HttpDelete("api/users/{userId:guid}/block")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Unblock(Guid userId, CancellationToken ct)
     {
         await chat.UnblockAsync(UserId(), userId, ct);
