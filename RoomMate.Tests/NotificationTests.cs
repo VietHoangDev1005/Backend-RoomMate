@@ -41,6 +41,14 @@ public sealed class NotificationTests(ApiFactory api) : ApiTestBase(api)
         var english = await Latest(s.Landlord);
         Assert.Equal("New viewing request", english.GetProperty("title").GetString());
         Assert.StartsWith("Test User wants to view", english.GetProperty("body").GetString());
+
+        // Database lưu tiếng Anh; người dùng đổi sang tiếng Việt thì thông báo cũ hiện tiếng Việt.
+        await Api.ExecuteAsync("update users set language = 'Vi' where id = @id", ("id", s.LandlordId));
+        var vietnamese = await Latest(s.Landlord);
+        Assert.Equal(english.GetProperty("id").GetString(), vietnamese.GetProperty("id").GetString());
+        Assert.NotEqual("New viewing request", vietnamese.GetProperty("title").GetString());
+        Assert.Equal("New viewing request", await Api.ScalarAsync<string>(
+            "select title from notifications where id = @id", ("id", Guid.Parse(english.GetProperty("id").GetString()!))));
     }
 
     [Fact]
