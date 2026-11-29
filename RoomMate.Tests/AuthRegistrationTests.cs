@@ -62,7 +62,7 @@ public sealed class AuthRegistrationTests(ApiFactory api) : ApiTestBase(api)
     public async Task Email_is_always_english_and_html_encodes_user_input()
     {
         var email = NewEmail();
-        await Register(new { role = "Tenant", email, password = GoodPassword, fullName = "<b>Hacker</b>", language = "Vi", acceptTerms = true });
+        await Register(new { role = "Tenant", email, password = GoodPassword, fullName = "<b>Hacker</b>", acceptTerms = true });
 
         var mail = Api.Emails.LastTo(email);
         Assert.EndsWith("is your RoomMate verification code", mail.Subject);

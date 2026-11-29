@@ -22,10 +22,10 @@ public sealed class ExternalLoginTests(ApiFactory api) : ApiTestBase(api)
         Assert.Equal(0L, await Api.ScalarAsync<long>("select count(*) from users where email = @e", ("e", email)));
 
         await AssertError(await Post("/api/auth/google", new { token, role = "Landlord", acceptTerms = true }), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
-        var created = await Json(await Post("/api/auth/google", new { token, role = "Tenant", acceptTerms = true, language = "En" }));
+        var created = await Json(await Post("/api/auth/google", new { token, role = "Tenant", acceptTerms = true }));
         var user = created.GetProperty("user");
-        Assert.Equal(("Tenant", "Nguyễn Văn An", true, "En"), (user.GetProperty("role").GetString(), user.GetProperty("fullName").GetString(),
-            user.GetProperty("isVerified").GetBoolean(), user.GetProperty("language").GetString()));
+        Assert.Equal(("Tenant", "Nguyễn Văn An", true), (user.GetProperty("role").GetString(), user.GetProperty("fullName").GetString(),
+            user.GetProperty("isVerified").GetBoolean()));
         Assert.False(string.IsNullOrEmpty(AccessOf(created)));
 
         // Lần sau chỉ cần token, nhận ra theo mã Google (kể cả khi email bên Google đã đổi).

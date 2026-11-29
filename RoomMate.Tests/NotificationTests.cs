@@ -33,22 +33,15 @@ public sealed class NotificationTests(ApiFactory api) : ApiTestBase(api)
     }
 
     [Fact]
-    public async Task Text_follows_the_recipient_language()
+    public async Task Text_is_english_only()
     {
         var s = await Setup();
-        await Api.ExecuteAsync("update users set language = 'En' where id = @id", ("id", s.LandlordId));
         await Book(s, Slot(1, 10));
-        var english = await Latest(s.Landlord);
-        Assert.Equal("New viewing request", english.GetProperty("title").GetString());
-        Assert.StartsWith("Test User wants to view", english.GetProperty("body").GetString());
-
-        // Database lưu tiếng Anh; người dùng đổi sang tiếng Việt thì thông báo cũ hiện tiếng Việt.
-        await Api.ExecuteAsync("update users set language = 'Vi' where id = @id", ("id", s.LandlordId));
-        var vietnamese = await Latest(s.Landlord);
-        Assert.Equal(english.GetProperty("id").GetString(), vietnamese.GetProperty("id").GetString());
-        Assert.NotEqual("New viewing request", vietnamese.GetProperty("title").GetString());
+        var notification = await Latest(s.Landlord);
+        Assert.Equal("New viewing request", notification.GetProperty("title").GetString());
+        Assert.StartsWith("Test User wants to view", notification.GetProperty("body").GetString());
         Assert.Equal("New viewing request", await Api.ScalarAsync<string>(
-            "select title from notifications where id = @id", ("id", Guid.Parse(english.GetProperty("id").GetString()!))));
+            "select title from notifications where id = @id", ("id", Guid.Parse(notification.GetProperty("id").GetString()!))));
     }
 
     [Fact]

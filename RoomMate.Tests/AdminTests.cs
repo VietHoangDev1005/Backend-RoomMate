@@ -144,7 +144,7 @@ public sealed class AdminTests(ApiFactory api) : ApiTestBase(api)
     {
         var admin = await CreateAdmin();
         var code = "test_" + Guid.NewGuid().ToString("N")[..8];
-        var body = new { code, nameVi = "Ban công", nameEn = "Balcony", icon = "balcony", sortOrder = 50 };
+        var body = new { code, name = "Balcony", icon = "balcony", sortOrder = 50 };
 
         var created = await Post("/api/admin/amenities", body, accessToken: admin);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -153,8 +153,8 @@ public sealed class AdminTests(ApiFactory api) : ApiTestBase(api)
         await AssertError(await Post("/api/admin/amenities", body with { code = "Bad Code!" }, accessToken: admin), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
         await AssertError(await Send(HttpMethod.Put, $"/api/admin/amenities/{id}", body with { code = code + "x" }, admin), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
 
-        var renamed = await Json(await Send(HttpMethod.Put, $"/api/admin/amenities/{id}", body with { nameVi = "Ban công rộng" }, admin));
-        Assert.Equal("Ban công rộng", renamed.GetProperty("nameVi").GetString());
+        var renamed = await Json(await Send(HttpMethod.Put, $"/api/admin/amenities/{id}", body with { name = "Large balcony" }, admin));
+        Assert.Equal("Large balcony", renamed.GetProperty("name").GetString());
 
         Assert.Contains((await Json(await Client.GetAsync("/api/amenities"))).EnumerateArray(), a => a.GetProperty("id").GetInt32() == id);
         await Send(HttpMethod.Patch, $"/api/admin/amenities/{id}/visibility", new { isHidden = true }, admin);
@@ -172,7 +172,7 @@ public sealed class AdminTests(ApiFactory api) : ApiTestBase(api)
         var school = "Đại học Bách Khoa " + Guid.NewGuid().ToString("N")[..6];
         var body = new
         {
-            schoolName = school, schoolShortName = "HCMUT", schoolNameEn = "University of Technology", schoolLogoUrl = (string?)null,
+            schoolName = school, schoolShortName = "HCMUT", schoolLogoUrl = (string?)null,
             name = "Cơ sở Lý Thường Kiệt", address = "268 Lý Thường Kiệt", wardId, latitude = 10.7726, longitude = 106.6576,
         };
 
@@ -201,15 +201,15 @@ public sealed class AdminTests(ApiFactory api) : ApiTestBase(api)
         var (wardId, _) = await CreateWard();
         var wardCode = "L" + wardId;
         var school = "Trường Thử " + Guid.NewGuid().ToString("N")[..6];
-        const string header = "school_name,school_short_name,school_name_en,campus_name,address,ward_code,latitude,longitude";
+        const string header = "school_name,school_short_name,campus_name,address,ward_code,latitude,longitude";
         var good = $""""
             {header}
-            {school},TT,Test School,Cơ sở 1,"12 Lê Lợi, Phường 1",{wardCode},10.77,106.70
-            {school},TT,Test School,Cơ sở 2,"Số 5 ""Khu A""",{wardCode},10.80,106.71
+            {school},TT,Cơ sở 1,"12 Lê Lợi, Phường 1",{wardCode},10.77,106.70
+            {school},TT,Cơ sở 2,"Số 5 ""Khu A""",{wardCode},10.80,106.71
             """";
 
         await AssertError(await Upload("name,address\nA,B"), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
-        var badRow = await AssertError(await Upload(good + $"\n{school},TT,,Cơ sở 3,Địa chỉ,NOPE,10.8,106.7"), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+        var badRow = await AssertError(await Upload(good + $"\n{school},TT,Cơ sở 3,Địa chỉ,NOPE,10.8,106.7"), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
         Assert.True(badRow.GetProperty("errors").TryGetProperty("ward_code NOPE", out _));
         Assert.Equal(0, await CampusCount(school));
 
