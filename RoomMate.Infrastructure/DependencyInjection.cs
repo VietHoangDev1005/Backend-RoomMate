@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<IListingRepository, ListingRepository>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IRoomSearchRepository, RoomSearchRepository>();
+        services.AddScoped<ITravelTimeRepository, TravelTimeRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IExternalLogRepository, ExternalLogRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -34,6 +35,7 @@ public static class DependencyInjection
         services.AddSingleton<IOtpStore, RedisOtpStore>();
 
         services.AddSingleton<IAdministrativeDivisionSource, VietnamDivisionSource>();
+        services.AddSingleton<ITravelTimeProvider, OpenRouteServiceClient>();
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
         services.AddSingleton<ITokenService, TokenService>();
 

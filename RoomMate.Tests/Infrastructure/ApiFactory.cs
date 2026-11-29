@@ -34,6 +34,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public FakeDivisionSource Divisions { get; } = new();
 
+    public FakeTravelTimeProvider Travel { get; } = new();
+
     public string ConnectionString { get; private set; } = "";
 
     public string RedisKeyPrefix { get; } = $"roommate-test:{Guid.NewGuid():N}:";
@@ -95,6 +97,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
             services.RemoveAll<IAdministrativeDivisionSource>();
             services.AddSingleton<IAdministrativeDivisionSource>(Divisions);
+            services.RemoveAll<ITravelTimeProvider>();
+            services.AddSingleton<ITravelTimeProvider>(Travel);
         });
     }
 
@@ -200,4 +204,39 @@ public sealed class FakeDivisionSource : IAdministrativeDivisionSource
 
     public Task<List<int>> FindVerifiedSuccessorsAsync(int legacyCode, string legacyName, CancellationToken ct) =>
         Task.FromResult(Successors.GetValueOrDefault((legacyCode, legacyName)) ?? []);
+}
+
+/// <summary>
+/// OpenRouteService giả: thời gian đi tính từ khoảng cách đường chim bay với tốc độ cố định
+/// (đi bộ 1,25 m/s, xe đạp 4 m/s, xe máy 8 m/s). IsConfigured = false giống khi chưa có API key.
+/// </summary>
+public sealed class FakeTravelTimeProvider : ITravelTimeProvider
+{
+    public bool IsConfigured { get; set; }
+
+    public bool Fail { get; set; }
+
+    public int Calls { get; set; }
+
+    public Task<List<TravelLeg>> GetLegsAsync(string profile, GeoPoint origin, List<GeoPoint> destinations, CancellationToken ct)
+    {
+        Calls++;
+        if (Fail) throw new AppException(503, "TRAVEL_SOURCE_UNAVAILABLE", "OpenRouteService is down.");
+        var speed = profile switch { TravelProfile.Walking => 1.25, TravelProfile.Cycling => 4.0, _ => 8.0 };
+        return Task.FromResult(destinations.Select(d =>
+        {
+            var meters = Meters(origin, d);
+            return new TravelLeg((int)Math.Round(meters * 1.3), (int)Math.Round(meters / speed));
+        }).ToList());
+    }
+
+    public static double Meters(GeoPoint a, GeoPoint b)
+    {
+        const double r = 6_371_000;
+        var dLat = (b.Latitude - a.Latitude) * Math.PI / 180;
+        var dLon = (b.Longitude - a.Longitude) * Math.PI / 180;
+        var h = Math.Pow(Math.Sin(dLat / 2), 2)
+                + Math.Cos(a.Latitude * Math.PI / 180) * Math.Cos(b.Latitude * Math.PI / 180) * Math.Pow(Math.Sin(dLon / 2), 2);
+        return 2 * r * Math.Asin(Math.Sqrt(h));
+    }
 }

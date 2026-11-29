@@ -23,6 +23,14 @@ public sealed class RoomsController(IRoomSearchService rooms) : ControllerBase
     public async Task<IActionResult> Search([FromQuery] RoomSearchRequest request, CancellationToken ct) =>
         Ok(await rooms.SearchAsync(request, ct));
 
+    /// <summary>
+    /// Bản đồ (không cần đăng nhập): mỗi dãy trọ có phòng khớp bộ lọc là một pin với giá thấp nhất, tối đa 500 pin.
+    /// Gửi north, south, east, west của khung bản đồ khi bấm "Tìm trong khu vực này".
+    /// </summary>
+    [HttpGet("api/rooms/map")]
+    [ProducesResponseType<List<MapPinResponse>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Map([FromQuery] RoomSearchRequest request, CancellationToken ct) => Ok(await rooms.GetMapAsync(request, ct));
+
     /// <summary>Trang chi tiết phòng (không cần đăng nhập). Không trả số điện thoại chủ trọ.</summary>
     [HttpGet("api/rooms/{id:guid}")]
     [ProducesResponseType<RoomDetailResponse>(StatusCodes.Status200OK)]

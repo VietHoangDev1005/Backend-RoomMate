@@ -33,6 +33,7 @@ builder.Services.Configure<SmtpSettings>(config.GetSection("SmtpSettings"));
 builder.Services.Configure<LoginSettings>(config.GetSection("Login"));
 builder.Services.Configure<CloudinarySettings>(config.GetSection("Cloudinary"));
 builder.Services.Configure<WardSyncSettings>(config.GetSection("WardSync"));
+builder.Services.Configure<OpenRouteServiceSettings>(config.GetSection("OpenRouteService"));
 
 // ---------- Gemini (FR-AI). Thiếu key thì API vẫn chạy: các nút AI chuyển sang cách làm thường (BR-73) ----------
 builder.Services.Configure<GeminiSettings>(config.GetSection("Gemini"));
@@ -103,6 +104,8 @@ builder.Services.AddSingleton<ListingMaintenanceJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ListingMaintenanceJob>());
 builder.Services.AddSingleton<WardSyncJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<WardSyncJob>());
+builder.Services.AddSingleton<TravelTimeJob>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TravelTimeJob>());
 
 // ---------- API ----------
 builder.Services.AddControllers();

@@ -13,6 +13,7 @@ namespace RoomMate.Application.Services;
 public sealed class RoomSearchService(
     IRoomSearchRepository search,
     ICatalogRepository catalog,
+    ICampusRepository campuses,
     IUserRepository users,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IRoomSearchService
@@ -22,6 +23,9 @@ public sealed class RoomSearchService(
 
     /// <summary>BR-37.</summary>
     public const int MaxSaved = 200;
+
+    /// <summary>FR-SRCH-06: số pin tối đa trên bản đồ mỗi lần tải.</summary>
+    public const int MaxMapPins = 500;
 
     /// <summary>FR-SRCH-10.</summary>
     public const int ViewedHistorySize = 50;
@@ -37,9 +41,33 @@ public sealed class RoomSearchService(
     public async Task<PagedResponse<RoomCardResponse>> SearchAsync(RoomSearchRequest request, CancellationToken ct)
     {
         var now = Now();
-        var filter = SearchValidator.Validate(request, now);
+        var filter = await ValidateAsync(request, now, ct);
         var (rooms, total) = await search.SearchAsync(filter, request.Page, PageSize, ct);
-        return new PagedResponse<RoomCardResponse>(rooms.Select(r => ToCard(r, now)).ToList(), request.Page, PageSize, total);
+
+        // Lọc theo trường thì thẻ phòng kèm khoảng cách, thời gian đi tới cơ sở đó.
+        var travel = filter.CampusId is { } campusId
+            ? await search.GetTravelToCampusAsync(rooms.Select(r => r.PropertyId), campusId, ct)
+            : [];
+        return new PagedResponse<RoomCardResponse>(
+            rooms.Select(r => ToCard(r, now) with { Campus = travel.TryGetValue(r.PropertyId, out var t) ? ToTravel(t) : null }).ToList(),
+            request.Page, PageSize, total);
+    }
+
+    public async Task<List<MapPinResponse>> GetMapAsync(RoomSearchRequest request, CancellationToken ct)
+    {
+        var filter = await ValidateAsync(request, Now(), ct);
+        return (await search.GetMapPinsAsync(filter, MaxMapPins, ct))
+            .Select(p => new MapPinResponse(p.PropertyId, p.PropertyName, p.Latitude, p.Longitude, p.MinRent, p.RoomCount, p.HasFeatured))
+            .ToList();
+    }
+
+    private async Task<RoomSearchFilter> ValidateAsync(RoomSearchRequest request, DateTime now, CancellationToken ct)
+    {
+        var filter = SearchValidator.Validate(request, now);
+        if (filter.CampusId is { } id && await campuses.GetVisibleAsync(id, ct) is null)
+            throw new AppException(400, "VALIDATION_FAILED", "One or more fields are invalid.")
+            { Errors = new Dictionary<string, string[]> { ["campusId"] = ["The selected campus does not exist."] } };
+        return filter;
     }
 
     public async Task<RoomDetailResponse> GetDetailAsync(Guid roomId, Guid? userId, string? deviceId, CancellationToken ct)
@@ -57,9 +85,7 @@ public sealed class RoomSearchService(
         var amenities = (await catalog.GetAllAmenitiesAsync(ct)).Where(a => amenityIds.Contains(a.Id))
             .Select(a => new AmenityResponse(a.Id, a.Code, a.NameVi, a.NameEn, a.Icon)).ToList();
         var (active, ratingAverage, ratingCount) = await search.GetLandlordStatsAsync(room.Property.LandlordId, ct);
-        var travel = (await search.GetTravelTimesAsync(room.PropertyId, ct)).Select(t => new CampusTravelResponse(
-            t.CampusId, t.Campus.SchoolName, t.Campus.SchoolShortName, t.Campus.Name, t.StraightLineMeters,
-            Minutes(t.WalkSeconds), Minutes(t.BikeSeconds), Minutes(t.MotorbikeSeconds))).ToList();
+        var travel = (await search.GetTravelTimesAsync(room.PropertyId, ct)).Select(ToTravel).ToList();
         var saved = userId is { } id && await search.IsFavoriteAsync(id, room.Id, ct);
 
         var p = room.Property;
@@ -167,6 +193,10 @@ public sealed class RoomSearchService(
         && r.Property.Landlord.Status == UserStatus.Active;
 
     private static bool IsFeatured(Room r, DateTime now) => r.BoostEndsAt > now;
+
+    private static CampusTravelResponse ToTravel(PropertyCampusTravel t) => new(
+        t.CampusId, t.Campus.SchoolName, t.Campus.SchoolShortName, t.Campus.Name, t.StraightLineMeters,
+        Minutes(t.WalkSeconds), Minutes(t.BikeSeconds), Minutes(t.MotorbikeSeconds));
 
     private static int? Minutes(int? seconds) => seconds is { } s ? (int)Math.Ceiling(s / 60.0) : null;
 
