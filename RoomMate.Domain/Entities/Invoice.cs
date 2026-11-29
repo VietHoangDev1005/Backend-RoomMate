@@ -30,6 +30,9 @@ public partial class Invoice
 
     public DateTime? CancelledAt { get; set; }
 
+    /// <summary>
+    /// Ngày (giờ Việt Nam) đã gửi nhắc hạn gần nhất - FR-INV-07.
+    /// </summary>
     public DateOnly? LastReminderDate { get; set; }
 
     public DateTime CreatedAt { get; set; }

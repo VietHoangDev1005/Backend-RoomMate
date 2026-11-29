@@ -509,6 +509,8 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.Status, e.DueDate }, "ix_invoices_status_due");
 
+            entity.HasIndex(e => new { e.TenancyId, e.Period }, "ix_invoices_tenancy_period");
+
             entity.HasIndex(e => new { e.TenancyId, e.Period }, "ux_invoices_one_per_period")
                 .IsUnique()
                 .HasFilter("((status)::text <> 'Cancelled'::text)");
@@ -517,14 +519,14 @@ public partial class AppDbContext : DbContext
                 .HasDefaultValueSql("uuidv7()")
                 .HasColumnName("id");
             entity.Property(e => e.CancelledAt).HasColumnName("cancelled_at");
-            entity.Property(e => e.LastReminderDate)
-                .HasComment("Ngày (giờ Việt Nam) đã gửi nhắc hạn gần nhất - FR-INV-07.")
-                .HasColumnName("last_reminder_date");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
             entity.Property(e => e.CreatedById).HasColumnName("created_by_id");
             entity.Property(e => e.DueDate).HasColumnName("due_date");
+            entity.Property(e => e.LastReminderDate)
+                .HasComment("Ngày (giờ Việt Nam) đã gửi nhắc hạn gần nhất - FR-INV-07.")
+                .HasColumnName("last_reminder_date");
             entity.Property(e => e.Note)
                 .HasMaxLength(1000)
                 .HasColumnName("note");
@@ -672,6 +674,8 @@ public partial class AppDbContext : DbContext
             entity.HasKey(e => e.Id).HasName("meter_readings_pkey");
 
             entity.ToTable("meter_readings", tb => tb.HasComment("Chỉ số đồng hồ theo kỳ - BR-54. Chỉ số người thuê gửi (PendingConfirmation) chỉ dùng sau khi chủ trọ xác nhận."));
+
+            entity.HasIndex(e => new { e.TenancyId, e.Period }, "ix_meter_readings_tenancy_period");
 
             entity.HasIndex(e => new { e.TenancyId, e.IsInitial }, "ux_meter_readings_initial")
                 .IsUnique()
@@ -1492,6 +1496,14 @@ public partial class AppDbContext : DbContext
                 .IsUnique()
                 .HasFilter("(deleted_at IS NULL)");
 
+            entity.HasIndex(e => e.FacebookId, "ux_users_facebook_id")
+                .IsUnique()
+                .HasFilter("(facebook_id IS NOT NULL)");
+
+            entity.HasIndex(e => e.GoogleId, "ux_users_google_id")
+                .IsUnique()
+                .HasFilter("(google_id IS NOT NULL)");
+
             entity.HasIndex(e => e.Phone, "ux_users_phone")
                 .IsUnique()
                 .HasFilter("((phone IS NOT NULL) AND (deleted_at IS NULL))");
@@ -1524,6 +1536,10 @@ public partial class AppDbContext : DbContext
                 .HasComment("Duy nhất trong các tài khoản chưa xóa, không phân biệt hoa thường. Xóa tài khoản thì 24 giờ sau mới đăng ký lại được (kiểm tra ở service).")
                 .HasColumnType("citext")
                 .HasColumnName("email");
+            entity.Property(e => e.FacebookId)
+                .HasMaxLength(64)
+                .HasComment("Mã người dùng Facebook của app (user_id trong debug_token) - FR-AUTH-10.")
+                .HasColumnName("facebook_id");
             entity.Property(e => e.FailedLoginCount)
                 .HasComment("Đăng nhập sai liên tiếp; đủ 5 lần thì khóa đăng nhập 15 phút (login_locked_until) - BR-05.")
                 .HasColumnName("failed_login_count");
@@ -1533,6 +1549,10 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Gender)
                 .HasMaxLength(16)
                 .HasColumnName("gender");
+            entity.Property(e => e.GoogleId)
+                .HasMaxLength(64)
+                .HasComment("Mã người dùng Google (claim sub của ID token) - FR-AUTH-10.")
+                .HasColumnName("google_id");
             entity.Property(e => e.IsVerified)
                 .HasComment("false đến khi nhập đúng OTP đăng ký; tài khoản false quá 12 giờ bị job xóa hẳn - BR-09.")
                 .HasColumnName("is_verified");
@@ -1546,14 +1566,6 @@ public partial class AppDbContext : DbContext
                 .HasDefaultValueSql("'{}'::text[]")
                 .HasComment("Các loại thông báo đẩy người dùng đã tắt (FR-NOTI-03); thông báo trong app vẫn lưu.")
                 .HasColumnName("muted_push_types");
-            entity.Property(e => e.GoogleId)
-                .HasMaxLength(64)
-                .HasComment("Mã người dùng Google (claim sub của ID token) - FR-AUTH-10.")
-                .HasColumnName("google_id");
-            entity.Property(e => e.FacebookId)
-                .HasMaxLength(64)
-                .HasComment("Mã người dùng Facebook của app (user_id trong debug_token) - FR-AUTH-10.")
-                .HasColumnName("facebook_id");
             entity.Property(e => e.PasswordHash)
                 .HasMaxLength(256)
                 .HasColumnName("password_hash");
