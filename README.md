@@ -422,6 +422,37 @@ Quy tắc:
 
 Chưa làm: xuất hóa đơn thành ảnh (FR-INV-10, làm ở app); AI đọc số đồng hồ (FR-AI-02).
 
+## Chia tiền trong phòng (FR-SPL-01 đến FR-SPL-07, BR-60 đến BR-67)
+
+Chỉ thành viên có tài khoản của lượt thuê (đang ở hoặc đã rời) dùng được. Người trả và người tham gia là thành viên bất kỳ của lượt
+thuê, kể cả thành viên tạm chưa có tài khoản. Mọi số tiền là số nguyên VNĐ.
+
+| Endpoint | Việc |
+|---|---|
+| `GET /api/tenancies/{id}/expenses?kind=&page=` | Chi tiêu và trả nợ, mới nhất trước; `kind` = `Expense` hoặc `Settlement` |
+| `POST /api/tenancies/{id}/expenses` | `{ title, amount ≥ 1.000, paidByMemberId, expenseDate?, category: Groceries|Utilities|Household|Other, splitType, participants: [{ memberId, value? }], receiptUrl?, note? }` |
+| `GET/PUT/DELETE /api/expenses/{id}` | Xem; người tạo sửa hoặc xóa (chi tiêu chia hóa đơn chỉ đổi cách chia, không xóa); người trả hủy khoản trả nợ chưa xác nhận |
+| `GET /api/expenses/{id}/history` | Lịch sử sửa, xóa: ai, lúc nào, giá trị cũ và mới (BR-66) |
+| `POST /api/invoices/{id}/split` | "Chia cho cả phòng" `{ paidByMemberId?, splitType?, participants? }`: mặc định chia đều cho người đang ở tại ngày chốt; người trả mặc định là người duy nhất đã trả chủ trọ. Mỗi hóa đơn chia một lần; hủy hóa đơn thì khoản chia cũng bị hủy (BR-63) |
+| `GET /api/tenancies/{id}/balances` | Số dư từng người, gợi ý "A chuyển cho B X đồng" (kèm VietQR nếu người nhận có tài khoản nhận tiền), khoản trả nợ chờ xác nhận |
+| `POST /api/tenancies/{id}/balances/remind` | Người được nợ nhắc `{ memberId }` đang nợ mình |
+| `POST /api/tenancies/{id}/settlements` | Mình đã trả `{ toMemberId, amount, date?, note? }`, chờ người nhận xác nhận |
+| `POST /api/settlements/{id}/confirm`, `.../reject` | Người nhận xác nhận hoặc báo chưa nhận; người nhận chưa có tài khoản thì người đại diện xác nhận thay |
+| `POST /api/settlements/{id}/remind` | Người trả nhắc xác nhận sau 7 ngày chờ, mỗi ngày tối đa một lần |
+| `GET /api/tenancies/{id}/expenses/stats?year=` | Tổng chi tiêu theo tháng, theo danh mục và phần của mình |
+
+Cách tính:
+
+- 4 cách chia (`splitType`): `Equal` chia đều; `Exact` theo số tiền (`value` là số tiền, tổng phải bằng số tiền chi); `Percentage`
+  (`value` là phần trăm, tối đa 2 chữ số thập phân, tổng đúng 100); `ByDays` (`value` là số ngày ở, phần = số tiền × ngày / tổng ngày).
+- Mỗi phần làm tròn xuống 1.000 đ; phần lẻ còn lại cộng vào người trả nếu người trả có tham gia, không thì vào người đầu tiên trong
+  danh sách. Tổng các phần luôn đúng bằng số tiền chi. Ví dụ 100.000 đ chia đều 3 người, A trả: A 34.000 đ, hai người kia 33.000 đ.
+- Số dư = tổng đã trả − tổng phần phải chịu, tính cả khoản trả nợ đã xác nhận (người trả +, người nhận −); dương là được nợ, âm là
+  đang nợ; không lưu thành cột mà luôn tính từ dữ liệu. Gợi ý chuyển khoản ghép người nợ nhiều nhất với người được nợ nhiều nhất cho
+  tới khi mọi số dư bằng 0 (không quá số người − 1 lần chuyển).
+- Thành viên còn số dư khác 0 không rời phòng được (409 `BALANCE_NOT_SETTLED`); người đại diện cho rời bằng
+  `POST /api/tenancies/{id}/members/{memberId}/leave` với `{ allowUnsettledBalance: true }` (BR-67). Người đã rời vẫn xem số dư và trả nợ.
+
 ## Ngôn ngữ của dữ liệu
 
 Hệ thống chỉ dùng **tiếng Anh**: dữ liệu hệ thống lưu tiếng Anh (giá trị trạng thái, loại, mã lỗi, mô tả dòng hóa đơn, tên tiện ích,
