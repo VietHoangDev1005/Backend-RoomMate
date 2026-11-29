@@ -30,6 +30,8 @@ public partial class Invoice
 
     public DateTime? CancelledAt { get; set; }
 
+    public DateOnly? LastReminderDate { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }
