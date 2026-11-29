@@ -89,12 +89,13 @@ public sealed class ExternalLoginTests(ApiFactory api) : ApiTestBase(api)
     [Fact]
     public async Task Real_verifier_refuses_when_not_configured_or_the_token_is_malformed()
     {
-        var empty = new ExternalLoginVerifier(Options.Create(new ExternalAuthSettings()));
+        var empty = new ExternalLoginVerifier(Options.Create(new GoogleAuthSettings()), Options.Create(new FacebookAuthSettings()));
         Assert.Equal("EXTERNAL_LOGIN_NOT_CONFIGURED", (await Assert.ThrowsAsync<AppException>(() => empty.VerifyGoogleAsync("x", CancellationToken.None))).Code);
         Assert.Equal("EXTERNAL_LOGIN_NOT_CONFIGURED", (await Assert.ThrowsAsync<AppException>(() => empty.VerifyFacebookAsync("x", CancellationToken.None))).Code);
 
         // Token sai định dạng bị từ chối trước khi gọi mạng.
-        var google = new ExternalLoginVerifier(Options.Create(new ExternalAuthSettings { Google = new() { ClientIds = ["123.apps.googleusercontent.com"] } }));
+        var google = new ExternalLoginVerifier(Options.Create(new GoogleAuthSettings { WebClientId = "123.apps.googleusercontent.com" }),
+            Options.Create(new FacebookAuthSettings()));
         Assert.Equal("INVALID_EXTERNAL_TOKEN", (await Assert.ThrowsAsync<AppException>(() => google.VerifyGoogleAsync("abc.def.ghi", CancellationToken.None))).Code);
     }
 

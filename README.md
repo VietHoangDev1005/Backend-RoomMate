@@ -157,45 +157,7 @@ token cấp cho đúng app RoomMate, rồi trả phiên RoomMate (`accessToken`,
 - Tài khoản tạo bằng Google/Facebook chưa có mật khẩu: muốn đăng nhập bằng mật khẩu (hoặc đổi email, xóa tài khoản, việc cần nhập
   mật khẩu) thì dùng Quên mật khẩu để đặt.
 
-### Lấy key Google (miễn phí)
-
-1. Vào https://console.cloud.google.com, tạo project `RoomMate` (hoặc dùng project của Firebase).
-2. **APIs & Services → OAuth consent screen** (giao diện mới tên **Google Auth Platform**): App name `RoomMate`, email hỗ trợ,
-   Audience **External**. Data access chỉ cần `openid`, `email`, `profile` (không phải xin Google duyệt). Khi app còn ở trạng thái
-   *Testing*, thêm email người test vào **Test users**; bấm **Publish app** khi chạy thật.
-3. **Clients → Create client**:
-   - **Web application** (bắt buộc): Authorized JavaScript origins thêm `http://localhost:5173` (web React lúc dev) và tên miền thật.
-     Thêm Authorized redirect URI `https://developers.google.com/oauthplayground` để tự thử (bước 5). Chép **Client ID**.
-   - **Android**: package name của app Flutter (ví dụ `com.roommate.app`) và SHA-1 của khóa ký. Lấy SHA-1 bản debug:
-     `keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android -keypass android`
-     (bản phát hành dùng SHA-1 của khóa release hoặc của Google Play).
-4. Điền vào `RoomMate.Presentation/appsettings.Development.json` (không đưa lên git):
-   `"ExternalAuth": { "Google": { "ClientIds": [ "<Web client ID>", "<Android client ID>" ] } }`.
-   Backend chỉ cần Client ID (kiểm tra chữ ký bằng khóa công khai của Google), không cần Client Secret.
-   App Flutter dùng gói `google_sign_in` với `serverClientId = <Web client ID>` để `idToken` có audience là Web client ID.
-   Web React dùng Google Identity Services (ví dụ `@react-oauth/google`, nút `GoogleLogin`): `credential` chính là ID token.
-5. Tự thử không cần app: mở https://developers.google.com/oauthplayground, bánh răng → *Use your own OAuth credentials* → nhập Web
-   client ID và Client secret; chọn scope `openid email profile` → Authorize → Exchange → chép `id_token` → gửi vào
-   `POST /api/auth/google` trên Swagger.
-
-### Lấy key Facebook (miễn phí)
-
-1. Vào https://developers.facebook.com → **My Apps → Create App** → use case **Authenticate and request data from users with
-   Facebook Login**, tên `RoomMate`.
-2. **App settings → Basic**: chép **App ID** và **App Secret** (bấm Show). Điền Privacy Policy URL, User data deletion (URL hoặc
-   hướng dẫn), category; **Add platform**: *Android* (package name, class name của MainActivity, key hash) và *Website* (Site URL).
-   Key hash bản debug: `keytool -exportcert -alias androiddebugkey -keystore %USERPROFILE%\.android\debug.keystore | openssl sha1 -binary | openssl base64`
-   (mật khẩu `android`).
-3. **Use cases → Facebook Login → Customize → Permissions**: thêm `email` (cùng `public_profile` có sẵn). Hai quyền này không cần
-   App Review.
-4. Khi app ở chế độ *Development* chỉ người có vai trò trong app đăng nhập được: thêm người test ở **App roles → Roles**. Chuyển
-   sang *Live* khi chạy thật (cần Privacy Policy URL).
-5. Điền vào `appsettings.Development.json` (App Secret là bí mật, không đưa lên git; trên server dùng biến môi trường
-   `ExternalAuth__Facebook__AppId`, `ExternalAuth__Facebook__AppSecret`):
-   `"ExternalAuth": { "Facebook": { "AppId": "<App ID>", "AppSecret": "<App Secret>" } }`.
-   App Flutter dùng gói `flutter_facebook_auth`, xin quyền `email`, `public_profile`, gửi `accessToken.tokenString` lên backend.
-6. Tự thử không cần app: **Tools → Graph API Explorer**, chọn app RoomMate, *Generate Access Token* với quyền `email` → chép token →
-   gửi vào `POST /api/auth/facebook` trên Swagger.
+Cấu hình key: xem mục **Google Sign-In** và **Facebook Login** bên dưới.
 
 ## Thanh toán đẩy tin qua SePay (FR-BOOST, đang thiết lập)
 
@@ -533,6 +495,23 @@ Hiện mới khởi tạo Firebase Admin SDK lúc khởi động; gửi thông b
 `Cloudinary__ApiSecret`. Lấy ở Cloudinary Console → Settings → API Keys. `ApiSecret` là bí mật: không commit, không gửi cho
 client. `Cloudinary:UploadFolder` (mặc định `roommate`) là thư mục gốc; `MaxImageBytes` = 5 MB mỗi ảnh (BR-12).
 Hiện mới có cấu hình (`CloudinarySettings`); API ký upload cho client chưa làm.
+
+## Google Sign-In (đăng nhập Google, FR-AUTH-10)
+
+Điền `GoogleAuth:WebClientId` (bắt buộc) và `GoogleAuth:AndroidClientId` (tùy chọn) trong `appsettings.Development.json` hoặc biến
+môi trường `GoogleAuth__WebClientId`, `GoogleAuth__AndroidClientId`. Lấy ở https://console.cloud.google.com/auth/clients → Create
+client: loại **Web application** (thêm Authorized JavaScript origin `http://localhost:5173`), loại **Android** (package name và SHA-1
+của khóa ký). Lần đầu Google bắt khai báo **Branding** (tên app, email hỗ trợ) và **Audience** = External. Client ID không phải bí
+mật; backend không cần Client Secret. App Flutter (gói `google_sign_in`) đặt `serverClientId` = Web Client ID. Thiếu cấu hình thì
+API vẫn chạy và in cảnh báo; `POST /api/auth/google` trả 503.
+
+## Facebook Login (đăng nhập Facebook, FR-AUTH-10)
+
+Điền `FacebookAuth:AppId` và `FacebookAuth:AppSecret` trong `appsettings.Development.json` (không commit) hoặc biến môi trường
+`FacebookAuth__AppId`, `FacebookAuth__AppSecret`. Lấy ở https://developers.facebook.com/apps → Create App (use case **Facebook
+Login**) → App settings → Basic. `AppSecret` là bí mật: không commit, không gửi cho client. Trong Use cases → Facebook Login →
+Permissions thêm `email`. App ở chế độ Development thì chỉ người trong App roles đăng nhập được. Thiếu cấu hình thì API vẫn chạy
+và in cảnh báo; `POST /api/auth/facebook` trả 503.
 
 ## Database dùng chung cho team trên Supabase (gói Free)
 
