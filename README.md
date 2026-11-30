@@ -88,6 +88,7 @@ Chi tiết từng API xem ở `/openapi/v1.json`; quy tắc nghiệp vụ xem SR
 | Thông báo (realtime `/hubs/realtime`, đẩy FCM) | `/api/notifications/*` |
 | Lượt thuê, phòng của tôi | `/api/tenancies/*`, `/api/users/me/tenancy` |
 | Chỉ số điện nước, hóa đơn, thanh toán | `/api/tenancies/{id}/meter-readings`, `/api/tenancies/{id}/invoices`, `/api/invoices/*` |
+| Chia tiền chung (chi tiêu, số dư, trả nợ) | `/api/tenancies/{id}/expenses`, `/api/tenancies/{id}/balances`, `/api/expenses/*`, `/api/settlements/*` |
 | Quản trị (Admin, Staff) | `/api/admin/*` |
 
 Job nền (BackgroundService): dọn tài khoản chưa xác minh, bảo trì tin đăng, đồng bộ xã/phường, tính thời gian đi tới trường,

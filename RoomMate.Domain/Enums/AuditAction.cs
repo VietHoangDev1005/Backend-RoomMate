@@ -19,6 +19,8 @@ public static class AuditAction
     public const string CreateStaff = nameof(CreateStaff);
     public const string HideMessage = nameof(HideMessage);
     public const string ResolveReport = nameof(ResolveReport);
+    public const string UpdateExpense = nameof(UpdateExpense);
+    public const string DeleteExpense = nameof(DeleteExpense);
 }
 
 public static class AuditTarget
@@ -29,6 +31,9 @@ public static class AuditTarget
     public const string Review = nameof(Review);
     public const string User = nameof(User);
     public const string Message = nameof(Message);
+
+    /// <summary>BR-66: lịch sử sửa, xóa chi tiêu chung (người làm là thành viên, không phải Admin).</summary>
+    public const string SharedExpense = nameof(SharedExpense);
 
     /// <summary>target_id = "{targetType}:{targetId}" của đối tượng bị báo cáo; một lần xử lý đóng mọi báo cáo đang mở của nó.</summary>
     public const string Report = nameof(Report);

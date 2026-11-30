@@ -15,6 +15,7 @@ namespace RoomMate.Application.Services;
 /// </summary>
 public sealed class TenancyService(
     ITenancyRepository tenancies,
+    IExpenseRepository expenses,
     IChatRepository chat,
     IUserRepository users,
     INotificationService notifications,
@@ -269,7 +270,7 @@ public sealed class TenancyService(
 
     /// <summary>
     /// Thành viên tự rời, hoặc người quản lý cho một thành viên rời. Lời mời đang chờ thì bị hủy.
-    /// shortcut: chưa kiểm tra số dư chia tiền (BR-67) vì chưa có chức năng chia tiền; thêm khi làm FR-SPL.
+    /// BR-67: còn số dư chia tiền thì chỉ rời được khi người đại diện xác nhận (AllowUnsettledBalance).
     /// </summary>
     public async Task<TenancyResponse> LeaveAsync(Guid actorId, Guid tenancyId, Guid memberId, LeaveTenancyRequest request, CancellationToken ct)
     {
@@ -291,6 +292,12 @@ public sealed class TenancyService(
         if (leftOn < member.JoinedAt || leftOn > Today())
             throw new AppException(400, "VALIDATION_FAILED", "One or more fields are invalid.")
             { Errors = new Dictionary<string, string[]> { ["leftOn"] = ["The leave date must be between the join date and today."] } };
+        var balance = (await expenses.GetBalancesAsync(tenancy.Id, ct)).GetValueOrDefault(member.Id);
+        var representative = tenancy.TenancyMembers.Any(m => m.UserId == actorId && m.IsRepresentative && m.Status == TenancyMemberStatus.Active);
+        if (balance != 0 && !(request.AllowUnsettledBalance && representative))
+            throw new AppException(409, "BALANCE_NOT_SETTLED", balance > 0
+                ? $"This member is still owed {balance:N0} VND. Settle up first, or the representative can allow leaving anyway."
+                : $"This member still owes {-balance:N0} VND. Settle up first, or the representative can allow leaving anyway.");
         if (member.IsRepresentative)
         {
             var others = tenancy.TenancyMembers.Any(m => m.Id != member.Id && m.Status == TenancyMemberStatus.Active && m.UserId != null);
