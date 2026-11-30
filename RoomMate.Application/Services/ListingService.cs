@@ -170,6 +170,12 @@ public sealed class ListingService(
     public async Task<RoomResponse> GetRoomAsync(Guid landlordId, Guid roomId, CancellationToken ct) =>
         ToResponse(await FindRoomAsync(landlordId, roomId, ct));
 
+    public async Task<RoomStatsResponse> GetRoomStatsAsync(Guid landlordId, Guid roomId, CancellationToken ct)
+    {
+        await FindRoomAsync(landlordId, roomId, ct);
+        return await listings.GetRoomStatsAsync(roomId, Now(), ct);
+    }
+
     public async Task<RoomResponse> UpdateRoomAsync(Guid landlordId, Guid roomId, RoomRequest request, CancellationToken ct)
     {
         await EnsureCanPostAsync(landlordId, ct);

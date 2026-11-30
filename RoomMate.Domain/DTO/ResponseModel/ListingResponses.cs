@@ -73,3 +73,12 @@ public record RoomResponse(
     DateTime? BoostEndsAt,
     DateTime CreatedAt,
     DateTime UpdatedAt);
+
+/// <summary>
+/// FR-LIST-08: thống kê một phòng trong 7 và 30 ngày tính lùi từ <c>GeneratedAt</c> (không gồm đúng mốc đầu).
+/// Views: lượt xem đã lọc theo BR-26; PhoneReveals: mỗi lần bấm Hiện số (BR-25); Saves: lượt lưu còn giữ, của tài khoản chưa xóa;
+/// Chats: cuộc chat hỏi phòng mới bắt đầu; Appointments: lịch xem phòng mới đặt (mọi trạng thái).
+/// </summary>
+public record RoomStatsResponse(Guid RoomId, DateTime GeneratedAt, RoomStatsPeriod Last7Days, RoomStatsPeriod Last30Days, int TotalSaves);
+
+public record RoomStatsPeriod(int Views, int PhoneReveals, int Saves, int Chats, int Appointments);
