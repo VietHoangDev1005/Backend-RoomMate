@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<ITenancyService, TenancyService>();
         services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IExpenseService, ExpenseService>();
+        services.AddScoped<IAiService, AiService>();
         return services;
     }
 }
