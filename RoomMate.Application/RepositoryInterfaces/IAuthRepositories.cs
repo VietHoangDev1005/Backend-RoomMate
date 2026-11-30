@@ -65,6 +65,12 @@ public interface ICampusRepository
     /// </summary>
     Task<List<Campus>> SearchAsync(string? query, bool includeHidden, CancellationToken ct);
 
+    /// <summary>
+    /// FR-AI-01: cơ sở trường chưa ẩn có tên trường hoặc tên viết tắt gần giống <paramref name="schoolName"/> (pg_trgm, không dấu),
+    /// khớp nhất trước.
+    /// </summary>
+    Task<List<Campus>> MatchSchoolAsync(string schoolName, int limit, CancellationToken ct);
+
     /// <summary>Mọi cơ sở trường (tracked), để import CSV khớp theo tên trường + tên cơ sở.</summary>
     Task<List<Campus>> GetAllForImportAsync(CancellationToken ct);
 

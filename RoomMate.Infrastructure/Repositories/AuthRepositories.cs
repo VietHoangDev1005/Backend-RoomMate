@@ -111,6 +111,34 @@ public sealed class CampusRepository(AppDbContext db) : ICampusRepository
         return campuses.OrderBy(c => c.SchoolName).ThenBy(c => c.Name).ToListAsync(ct);
     }
 
+    public async Task<List<Campus>> MatchSchoolAsync(string schoolName, int limit, CancellationToken ct)
+    {
+        // word_similarity: tên AI đọc được ("Bách Khoa") nằm trọn trong tên đầy đủ ("Đại học Bách khoa Hà Nội") cho điểm 1.
+        // Tên viết tắt ("UEH") phải gần như trùng hẳn để không khớp nhầm trường khác.
+        var scores = await db.Database.SqlQuery<CampusScore>($"""
+            SELECT c.id AS "Id",
+                   greatest(word_similarity(q.v, public.f_unaccent(lower(c.school_name))),
+                            CASE WHEN public.f_unaccent(lower(coalesce(c.school_short_name, ''))) = q.v THEN 1
+                                 ELSE similarity(q.v, public.f_unaccent(lower(coalesce(c.school_short_name, '')))) END) AS "Score"
+            FROM campuses c, (SELECT public.f_unaccent(lower({schoolName.Trim()})) AS v) q
+            WHERE NOT c.is_hidden
+            """).Where(x => x.Score >= 0.6).OrderByDescending(x => x.Score).Take(limit * 3).ToListAsync(ct);
+        if (scores.Count == 0) return [];
+
+        // Chỉ giữ nhóm khớp tốt nhất: "Bách Khoa" khớp cả Bách khoa Hà Nội lẫn Bách khoa TP.HCM (cùng điểm) nhưng không lấy trường điểm thấp hơn.
+        var best = scores[0].Score;
+        var ids = scores.Where(x => x.Score >= best - 0.05).Select(x => x.Id).Take(limit).ToList();
+        return await db.Campuses.AsNoTracking().Where(c => ids.Contains(c.Id))
+            .OrderBy(c => c.SchoolName).ThenBy(c => c.Name).ToListAsync(ct);
+    }
+
+    private sealed class CampusScore
+    {
+        public Guid Id { get; set; }
+
+        public double Score { get; set; }
+    }
+
     public Task<List<Campus>> GetAllForImportAsync(CancellationToken ct) => db.Campuses.ToListAsync(ct);
 
     public void Add(Campus campus) => db.Campuses.Add(campus);
