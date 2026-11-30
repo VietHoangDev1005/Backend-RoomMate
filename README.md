@@ -87,6 +87,7 @@ Chi tiết từng API xem ở `/openapi/v1.json`; quy tắc nghiệp vụ xem SR
 | Chat, chặn, báo cáo | `/api/conversations/*`, `/api/reports` |
 | Thông báo (realtime `/hubs/realtime`, đẩy FCM) | `/api/notifications/*` |
 | Lượt thuê, phòng của tôi | `/api/tenancies/*`, `/api/users/me/tenancy` |
+| AI (tìm bằng câu nói, đọc đồng hồ, viết mô tả) | `/api/ai/search`, `/api/ai/meter-reading`, `/api/ai/listing-description` |
 | Chỉ số điện nước, hóa đơn, thanh toán | `/api/tenancies/{id}/meter-readings`, `/api/tenancies/{id}/invoices`, `/api/invoices/*` |
 | Chia tiền chung (chi tiêu, số dư, trả nợ) | `/api/tenancies/{id}/expenses`, `/api/tenancies/{id}/balances`, `/api/expenses/*`, `/api/settlements/*` |
 | Quản trị (Admin, Staff) | `/api/admin/*` |
