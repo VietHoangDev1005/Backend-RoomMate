@@ -18,6 +18,8 @@ public static class AuditAction
     public const string UnlockUser = nameof(UnlockUser);
     public const string CreateStaff = nameof(CreateStaff);
     public const string HideMessage = nameof(HideMessage);
+    public const string SuspendRoommateProfile = nameof(SuspendRoommateProfile);
+    public const string ReopenRoommateProfile = nameof(ReopenRoommateProfile);
     public const string ResolveReport = nameof(ResolveReport);
     public const string UpdateExpense = nameof(UpdateExpense);
     public const string DeleteExpense = nameof(DeleteExpense);
@@ -31,6 +33,9 @@ public static class AuditTarget
     public const string Review = nameof(Review);
     public const string User = nameof(User);
     public const string Message = nameof(Message);
+
+    /// <summary>target_id = user_id của chủ hồ sơ ở ghép.</summary>
+    public const string RoommateProfile = nameof(RoommateProfile);
 
     /// <summary>BR-66: lịch sử sửa, xóa chi tiêu chung (người làm là thành viên, không phải Admin).</summary>
     public const string SharedExpense = nameof(SharedExpense);

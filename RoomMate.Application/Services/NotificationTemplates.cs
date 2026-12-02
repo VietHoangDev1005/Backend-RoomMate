@@ -41,6 +41,14 @@ public static class NotificationTemplates
         [NotificationType.ConfirmAvailableReminder] = ("Is the room still available?", "Confirm \"{room}\" is still available to keep the listing visible."),
         [NotificationType.ReviewReceived] = ("New review", "{name} rated \"{room}\" {rating} stars."),
         [NotificationType.ReviewReplied] = ("The landlord replied", "The landlord replied to your review of \"{room}\"."),
+        [NotificationType.RoommateInvitation] = ("Roommate invitation", "{name} wants to be your roommate."),
+        [NotificationType.RoommateInvitationAccepted] = ("Invitation accepted", "{name} accepted your roommate invitation."),
+        // {matches}: "1 new roommate profile matches" hoặc "3 new roommate profiles match" (đúng số ít, số nhiều).
+        [NotificationType.RoommateMatch] = ("New roommate matches", "{matches} you 80% or more."),
+        [NotificationType.RoommateProfileExpiring] = ("Roommate profile turning off",
+            "Your roommate profile will be turned off in 3 days. Update it to keep it visible."),
+        [NotificationType.RoommateProfileDeactivated] = ("Roommate profile turned off",
+            "Your roommate profile was turned off after 60 days without updates."),
     };
 
     /// <summary>Tiêu đề và nội dung đã chèn giá trị; "time" là thời điểm UTC dạng ISO 8601.</summary>

@@ -53,5 +53,8 @@ public interface IAdminRepository
 
     Task<Conversation?> GetConversationAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Hồ sơ ở ghép kèm User (kể cả tài khoản đã xóa), có theo dõi thay đổi để tạm ẩn hoặc gỡ tạm ẩn.</summary>
+    Task<RoommateProfile?> GetRoommateProfileAsync(Guid userId, CancellationToken ct);
+
     Task<(List<AuditLog> Logs, int Total)> GetAuditLogsAsync(AuditLogFilter filter, int page, int pageSize, CancellationToken ct);
 }

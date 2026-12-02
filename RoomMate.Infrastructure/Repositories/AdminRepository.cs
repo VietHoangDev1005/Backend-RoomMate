@@ -99,6 +99,9 @@ public sealed class AdminRepository(AppDbContext db) : IAdminRepository
     public Task<Conversation?> GetConversationAsync(Guid id, CancellationToken ct) =>
         db.Conversations.IgnoreQueryFilters().Include(c => c.UserA).Include(c => c.UserB).FirstOrDefaultAsync(c => c.Id == id, ct);
 
+    public Task<RoommateProfile?> GetRoommateProfileAsync(Guid userId, CancellationToken ct) =>
+        db.RoommateProfiles.IgnoreQueryFilters().Include(p => p.User).FirstOrDefaultAsync(p => p.UserId == userId, ct);
+
     public async Task<(List<AuditLog> Logs, int Total)> GetAuditLogsAsync(AuditLogFilter f, int page, int pageSize, CancellationToken ct)
     {
         var logs = db.AuditLogs.AsNoTracking().IgnoreQueryFilters().Include(l => l.Actor).AsQueryable();

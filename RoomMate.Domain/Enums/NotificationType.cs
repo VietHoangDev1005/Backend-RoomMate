@@ -39,6 +39,13 @@ public static class NotificationType
     public const string SettlementReminder = nameof(SettlementReminder);
     public const string DebtReminder = nameof(DebtReminder);
 
+    // Ở ghép (FR-RM-05, FR-RM-08, BR-41).
+    public const string RoommateInvitation = nameof(RoommateInvitation);
+    public const string RoommateInvitationAccepted = nameof(RoommateInvitationAccepted);
+    public const string RoommateMatch = nameof(RoommateMatch);
+    public const string RoommateProfileExpiring = nameof(RoommateProfileExpiring);
+    public const string RoommateProfileDeactivated = nameof(RoommateProfileDeactivated);
+
     public static readonly string[] All =
     [
         NewMessage, AppointmentRequested, AppointmentConfirmed, AppointmentRejected, AppointmentCancelled, AppointmentExpired,
@@ -46,5 +53,6 @@ public static class NotificationType
         ConfirmAvailableReminder, ReviewReceived, ReviewReplied, AccountLocked, TenancyInvitation, MeterReadingSubmitted, InvoiceSent, InvoiceReminder,
         PaymentSubmitted, PaymentConfirmed, PaymentRejected, ExpenseAdded, ExpenseUpdated, ExpenseDeleted, SettlementRecorded,
         SettlementConfirmed, SettlementRejected, SettlementReminder, DebtReminder,
+        RoommateInvitation, RoommateInvitationAccepted, RoommateMatch, RoommateProfileExpiring, RoommateProfileDeactivated,
     ];
 }
