@@ -61,6 +61,9 @@ public interface IListingRepository
 
     Task<bool> RoomHasActiveTenancyAsync(Guid roomId, CancellationToken ct);
 
+    /// <summary>FR-LIST-08: đếm hoạt động của phòng trong 7 và 30 ngày trước <paramref name="now"/>.</summary>
+    Task<RoomStatsResponse> GetRoomStatsAsync(Guid roomId, DateTime now, CancellationToken ct);
+
     Task<bool> PropertyHasActiveTenancyAsync(Guid propertyId, CancellationToken ct);
 
     /// <summary>BR-11: đổi địa chỉ hoặc vị trí ghim đưa mọi phòng Đã duyệt của dãy về Chờ duyệt.</summary>

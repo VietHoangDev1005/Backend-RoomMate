@@ -63,6 +63,11 @@ public sealed class LandlordListingsController(IListingService listings) : Contr
     [ProducesResponseType<RoomResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRoom(Guid id, CancellationToken ct) => Ok(await listings.GetRoomAsync(UserId(), id, ct));
 
+    /// <summary>FR-LIST-08: lượt xem, lượt bấm Hiện số, lượt lưu, cuộc chat, lịch hẹn của phòng trong 7 và 30 ngày.</summary>
+    [HttpGet("rooms/{id:guid}/stats")]
+    [ProducesResponseType<RoomStatsResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRoomStats(Guid id, CancellationToken ct) => Ok(await listings.GetRoomStatsAsync(UserId(), id, ct));
+
     /// <summary>Sửa phòng (gửi đủ các trường; status bị bỏ qua, dùng PATCH status).</summary>
     [HttpPut("rooms/{id:guid}")]
     [ProducesResponseType<RoomResponse>(StatusCodes.Status200OK)]

@@ -79,7 +79,7 @@ Chi tiết từng API xem ở `/openapi/v1.json`; quy tắc nghiệp vụ xem SR
 | Nhóm | Đường dẫn chính |
 |---|---|
 | Tài khoản, đăng nhập (email/OTP, Google, Facebook) | `/api/auth/*`, `/api/users/me` |
-| Đăng tin (dãy trọ, phòng) | `/api/landlord/properties`, `/api/landlord/rooms` |
+| Đăng tin (dãy trọ, phòng, thống kê phòng) | `/api/landlord/properties`, `/api/landlord/rooms`, `/api/landlord/rooms/{id}/stats` |
 | Tìm phòng, bản đồ, lưu tin | `/api/rooms`, `/api/rooms/map`, `/api/users/me/saved-rooms` |
 | Danh mục (tỉnh/xã, trường, tiện ích) | `/api/locations/*`, `/api/campuses`, `/api/amenities` |
 | Lịch xem phòng | `/api/rooms/{id}/appointments`, `/api/appointments/*` |

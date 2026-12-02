@@ -39,6 +39,9 @@ public interface IListingService
 
     Task<RoomResponse> GetRoomAsync(Guid landlordId, Guid roomId, CancellationToken ct);
 
+    /// <summary>FR-LIST-08.</summary>
+    Task<RoomStatsResponse> GetRoomStatsAsync(Guid landlordId, Guid roomId, CancellationToken ct);
+
     Task<RoomResponse> UpdateRoomAsync(Guid landlordId, Guid roomId, RoomRequest request, CancellationToken ct);
 
     /// <summary>FR-LIST-04.</summary>
