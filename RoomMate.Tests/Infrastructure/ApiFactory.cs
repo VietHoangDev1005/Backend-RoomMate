@@ -40,6 +40,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public FakeExternalLoginVerifier ExternalLogins { get; } = new();
 
+    public FakeGeminiClient Gemini { get; } = new();
+
     public string ConnectionString { get; private set; } = "";
 
     public string RedisKeyPrefix { get; } = $"roommate-test:{Guid.NewGuid():N}:";
@@ -116,6 +118,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IPushSender>(Push);
             services.RemoveAll<IExternalLoginVerifier>();
             services.AddSingleton<IExternalLoginVerifier>(ExternalLogins);
+            services.RemoveAll<IGeminiClient>();
+            services.AddSingleton<IGeminiClient>(Gemini);
             if (!UseRealRedis)
             {
                 // Bỏ luôn kết nối Redis để chắc chắn test trên máy không gửi lệnh nào lên Upstash.
@@ -310,4 +314,34 @@ public sealed class FakeExternalLoginVerifier : IExternalLoginVerifier
         Tokens.TryGetValue(token, out var identity) && identity.Provider == provider
             ? Task.FromResult(identity)
             : throw new AppException(401, "INVALID_EXTERNAL_TOKEN", "The sign-in is invalid or has expired.");
+}
+
+/// <summary>Gemini giả: test đặt Responder (trả JSON hoặc ném lỗi) và đọc lại các request đã gửi. Không bao giờ gọi Gemini thật.</summary>
+public sealed class FakeGeminiClient : IGeminiClient
+{
+    public bool IsConfigured { get; set; } = true;
+
+    public string Model => "fake-gemini";
+
+    public ConcurrentQueue<GeminiRequest> Requests { get; } = new();
+
+    public Func<GeminiRequest, GeminiReply>? Responder { get; set; }
+
+    public void Reset()
+    {
+        IsConfigured = true;
+        Responder = null;
+        Requests.Clear();
+    }
+
+    public Task<GeminiReply> GenerateAsync(GeminiRequest request, CancellationToken ct)
+    {
+        Requests.Enqueue(request);
+        return Responder is { } respond
+            ? Task.FromResult(respond(request))
+            : throw new AppException(503, "AI_UNAVAILABLE", "No fake Gemini response configured.");
+    }
+
+    public static GeminiReply Reply(object value) =>
+        new(JsonSerializer.Serialize(value, new JsonSerializerOptions(JsonSerializerDefaults.Web)), "fake-gemini", 120, 30, 50);
 }

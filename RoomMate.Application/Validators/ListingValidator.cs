@@ -185,6 +185,9 @@ public static partial class ListingValidator
         if (errors.Count > 0) throw new AppException(400, "VALIDATION_FAILED", "One or more fields are invalid.") { Errors = errors };
     }
 
+    /// <summary>BR-12: văn bản có số điện thoại hoặc đường link.</summary>
+    public static bool ContainsContactInfo(string text) => PhoneInTextRegex().IsMatch(text) || LinkRegex().IsMatch(text);
+
     // Số điện thoại Việt Nam viết liền hoặc cách bằng dấu cách/chấm/gạch: 0xxxxxxxxx, +84xxxxxxxxx, 84xxxxxxxxx.
     [GeneratedRegex(@"(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){9}(?!\d)")]
     private static partial Regex PhoneInTextRegex();
