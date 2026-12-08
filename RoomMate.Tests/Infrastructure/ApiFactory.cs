@@ -79,6 +79,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Không gọi provinces.open-api.vn khi chạy test: job đồng bộ tắt, nguồn thay bằng FakeDivisionSource.
         Environment.SetEnvironmentVariable("WardSync__Enabled", "false");
         Environment.SetEnvironmentVariable("WardSync__MinWards", "3");
+        // Cloudinary giả: test chỉ kiểm chữ ký do API cấp, không bao giờ tải ảnh lên Cloudinary thật.
+        Environment.SetEnvironmentVariable("Cloudinary__CloudName", TestCloudinary.CloudName);
+        Environment.SetEnvironmentVariable("Cloudinary__ApiKey", TestCloudinary.ApiKey);
+        Environment.SetEnvironmentVariable("Cloudinary__ApiSecret", TestCloudinary.ApiSecret);
+        Environment.SetEnvironmentVariable("Cloudinary__UploadFolder", "roommate");
     }
 
     async Task IAsyncLifetime.DisposeAsync()
@@ -160,6 +165,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             return local.GetString()!;
         throw new InvalidOperationException("Đặt biến môi trường ROOMMATE_TEST_DB hoặc ConnectionStrings:LocalConnection (PostgreSQL trên máy) để chạy test.");
     }
+}
+
+/// <summary>Tài khoản Cloudinary giả của test (không phải key thật).</summary>
+public static class TestCloudinary
+{
+    public const string CloudName = "roommate-test";
+    public const string ApiKey = "123456789012345";
+    public const string ApiSecret = "test-cloudinary-secret";
 }
 
 /// <summary>Ghi lại email thay vì gửi; FailNext = true thì lần gửi kế tiếp ném lỗi như SMTP hỏng.</summary>
