@@ -171,6 +171,47 @@ public sealed class ListingTests(ApiFactory api) : ApiTestBase(api)
     }
 
     [Fact]
+    public async Task Room_codes_are_unique_within_a_property()
+    {
+        var (wardId, _) = await CreateWard();
+        var token = await Landlord();
+        var propertyId = await CreateProperty(token, wardId);
+        var url = $"{Properties}/{propertyId}/rooms";
+        var first = (await Json(await Post(url, RoomBody(roomCode: "P101"), accessToken: token))).GetProperty("id").GetString()!;
+
+        // BR-12: trùng mã trong cùng dãy, kể cả khác hoa thường và có khoảng trắng thừa.
+        foreach (var code in new[] { "P101", "p101", "  P101 " })
+        {
+            var error = await AssertError(await Post(url, RoomBody(roomCode: code), accessToken: token), HttpStatusCode.Conflict, "ROOM_CODE_TAKEN");
+            Assert.True(error.GetProperty("errors").TryGetProperty("roomCode", out _), error.ToString());
+        }
+
+        // Phòng khác trong dãy không đổi sang mã đã có; phòng đang sửa giữ nguyên mã của mình thì được.
+        var second = (await Json(await Post(url, RoomBody(roomCode: "P102"), accessToken: token))).GetProperty("id").GetString()!;
+        await AssertError(await Send(HttpMethod.Put, $"{Rooms}/{second}", RoomBody(roomCode: "p101"), token), HttpStatusCode.Conflict, "ROOM_CODE_TAKEN");
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"{Rooms}/{first}", RoomBody(roomCode: "P101", rent: 2_600_000), token)).StatusCode);
+
+        // Dãy khác, phòng không có mã, và mã của phòng đã xóa thì dùng lại được.
+        var otherProperty = await CreateProperty(token, wardId);
+        Assert.Equal(HttpStatusCode.Created, (await Post($"{Properties}/{otherProperty}/rooms", RoomBody(roomCode: "P101"), accessToken: token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Post(url, RoomBody(roomCode: ""), accessToken: token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Post(url, RoomBody(roomCode: "  "), accessToken: token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, $"{Rooms}/{first}", null, token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Post(url, RoomBody(roomCode: "P101"), accessToken: token)).StatusCode);
+
+        // Database cũng chặn (hai request chạy song song cùng qua được bước kiểm tra trong API).
+        var insert = () => Api.ExecuteAsync("""
+            insert into rooms (property_id, title, room_code, room_type, area_m2, max_occupants, gender_restriction, monthly_rent, deposit,
+                               description, images, status, approval_status)
+            select property_id, title, 'p102', room_type, area_m2, max_occupants, gender_restriction, monthly_rent, deposit,
+                   description, images, status, approval_status
+            from rooms where id = @id
+            """, ("id", Guid.Parse(second)));
+        var dbError = await Assert.ThrowsAnyAsync<Exception>(insert);
+        Assert.Contains("ux_rooms_property_room_code", dbError.Message);
+    }
+
+    [Fact]
     public async Task Status_changes_follow_the_rules()
     {
         var (wardId, _) = await CreateWard();
