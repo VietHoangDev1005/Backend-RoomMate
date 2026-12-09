@@ -312,6 +312,13 @@ public sealed class RoommateTests(ApiFactory api) : ApiTestBase(api)
 
         await AssertError(await Post($"/api/roommates/{b.Id}/invitations", new { message = new string('x', 501) }, accessToken: a.Token),
             HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+        // Người nhận đọc được lời nhắn trước khi chấp nhận: không cho gửi kèm số điện thoại, email hay link.
+        foreach (var contact in new[] { "Gọi mình 0901.234.567 nhé", "Mail mình ha@gmail.com", "Zalo: zalo.me/0901234567" })
+        {
+            var error = await AssertError(await Post($"/api/roommates/{b.Id}/invitations", new { message = contact }, accessToken: a.Token),
+                HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+            Assert.True(error.GetProperty("errors").TryGetProperty("message", out _), $"Expected a message error for \"{contact}\": {error}");
+        }
         var sent = await Post($"/api/roommates/{b.Id}/invitations", new { message = "  Mình cũng học gần đây, ở ghép nhé?  " }, accessToken: a.Token);
         Assert.Equal(HttpStatusCode.Created, sent.StatusCode);
         var invitation = await Json(sent);
