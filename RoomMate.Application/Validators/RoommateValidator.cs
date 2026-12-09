@@ -68,6 +68,7 @@ public static class RoommateValidator
 
         var bio = string.IsNullOrWhiteSpace(r.Bio) ? null : r.Bio.Trim();
         if (bio is { Length: > MaxBio }) errors["bio"] = ["Bio must not exceed 1,000 characters."];
+        else if (bio is not null && ListingValidator.ContainsContactInfo(bio)) errors["bio"] = [ContactInfoNotAllowed];
 
         // FR-RM-06: gắn tối đa một trong hai.
         if (r.RoomId is not null && r.TenancyId is not null) errors["roomId"] = ["Attach either a listed room or your tenancy, not both."];

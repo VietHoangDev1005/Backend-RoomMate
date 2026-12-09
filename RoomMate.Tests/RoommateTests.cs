@@ -56,6 +56,11 @@ public sealed class RoommateTests(ApiFactory api) : ApiTestBase(api)
                      (Body(area.Wards[..1], sleep: "Never"), "sleepSchedule"),
                      (Body(area.Wards[..1], guests: "Always"), "guestFrequency"),
                      (Body(area.Wards[..1], bio: new string('a', 1001)), "bio"),
+                     // Giới thiệu hiện trước khi chấp nhận lời mời: không cho ghi cách liên lạc riêng.
+                     (Body(area.Wards[..1], bio: "Liên hệ mình qua số 0901 234 567 hoặc zalo nhé"), "bio"),
+                     (Body(area.Wards[..1], bio: "Nhắn mình qua +84901234567"), "bio"),
+                     (Body(area.Wards[..1], bio: "Email mình: ha.tran@gmail.com"), "bio"),
+                     (Body(area.Wards[..1], bio: "Facebook: https://facebook.com/ha.tran"), "bio"),
                      (Body(area.Wards[..1], roomId: Guid.NewGuid(), tenancyId: Guid.NewGuid()), "roomId"),
                      (Body(area.Wards[..1], roomId: Guid.NewGuid()), "roomId"),
                      (Body(area.Wards[..1], tenancyId: Guid.NewGuid()), "tenancyId"),
