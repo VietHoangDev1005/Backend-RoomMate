@@ -13,7 +13,7 @@ public class CloudinarySettings
 
     public string ApiSecret { get; set; } = "";
 
-    /// <summary>Thư mục gốc trên Cloudinary; ảnh phòng nằm ở {UploadFolder}/rooms, ảnh đại diện ở {UploadFolder}/avatars.</summary>
+    /// <summary>Thư mục gốc trên Cloudinary; mỗi loại ảnh một thư mục con theo người tải: {UploadFolder}/rooms, /avatars, /chat, /meters, /payments (UploadService).</summary>
     public string UploadFolder { get; set; } = "roommate";
 
     /// <summary>BR-12: mỗi ảnh tối đa 5 MB.</summary>

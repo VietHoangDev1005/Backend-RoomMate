@@ -92,6 +92,19 @@ Chi tiết từng API xem ở `/openapi/v1.json`; quy tắc nghiệp vụ xem SR
 | Chỉ số điện nước, hóa đơn, thanh toán | `/api/tenancies/{id}/meter-readings`, `/api/tenancies/{id}/invoices`, `/api/invoices/*` |
 | Chia tiền chung (chi tiêu, số dư, trả nợ) | `/api/tenancies/{id}/expenses`, `/api/tenancies/{id}/balances`, `/api/expenses/*`, `/api/settlements/*` |
 | Quản trị (Admin, Staff) | `/api/admin/*` |
+| Tải ảnh (chữ ký Cloudinary) | `/api/uploads/signature` |
+
+### Tải ảnh
+
+Ảnh không đi qua API (NFR-09). App nén ảnh về cạnh dài tối đa 1.600 px, xin chữ ký ở `POST /api/uploads/signature`
+với `{ "purpose": "Avatar" | "Room" | "Chat" | "Meter" | "PaymentProof" }`, rồi gửi `multipart/form-data` thẳng tới `uploadUrl`:
+`file`, `api_key`, `timestamp`, `signature`, `folder`, `allowed_formats`, `transformation` (đúng giá trị API trả về).
+Cloudinary trả `secure_url`, `public_id`; app gửi lại cho API tương ứng (hồ sơ, tin nhắn, phòng...).
+
+- Chữ ký khóa thư mục `roommate/<loại>/<id người tải>`, chỉ nhận JPG/PNG/WEBP và thu nhỏ ngay khi nhận (ảnh đại diện 800 px, còn lại 1.600 px), nên ảnh lưu trên Cloudinary không còn EXIF.
+- `Room` chỉ Chủ trọ; `Chat`, `Meter` cho Người thuê và Chủ trọ; `PaymentProof` chỉ Người thuê; `Avatar` mọi tài khoản. Sai vai trò trả 403 `FORBIDDEN`.
+- Một chữ ký dùng cho nhiều ảnh cùng loại trong 1 giờ (`expiresAt`). Mỗi ảnh tối đa `maxBytes` (5 MB, BR-12): app kiểm trước khi tải.
+- Chưa điền mục `Cloudinary` thì API trả 503 `UPLOAD_UNAVAILABLE`.
 
 Job nền (BackgroundService): dọn tài khoản chưa xác minh, bảo trì tin đăng, đồng bộ xã/phường, tính thời gian đi tới trường,
 trạng thái lịch xem, nhắc thông báo, lập hóa đơn và nhắc hạn, ở ghép (hết hạn lời mời, tự tắt hồ sơ cũ, báo hồ sơ mới hợp).

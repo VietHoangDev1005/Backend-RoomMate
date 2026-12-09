@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<IExpenseService, ExpenseService>();
         services.AddScoped<IAiService, AiService>();
         services.AddScoped<IRoommateService, RoommateService>();
+        services.AddScoped<IUploadService, UploadService>();
         return services;
     }
 }
