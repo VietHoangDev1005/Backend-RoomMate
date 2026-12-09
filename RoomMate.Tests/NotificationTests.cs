@@ -22,6 +22,12 @@ public sealed class NotificationTests(ApiFactory api) : ApiTestBase(api)
         Assert.Contains("Phòng trọ 20m² gần Bách khoa", requested.GetProperty("body").GetString());
         Assert.Contains("10:00", requested.GetProperty("body").GetString());
         Assert.Equal(id, requested.GetProperty("data").GetProperty("appointmentId").GetString());
+        // data.args: giá trị gốc của câu để web/app dựng lại bằng ngôn ngữ người dùng (giờ là UTC dạng ISO 8601).
+        var args = requested.GetProperty("data").GetProperty("args");
+        Assert.Equal("Phòng trọ 20m² gần Bách khoa", args.GetProperty("room").GetString());
+        Assert.Equal("Test User", args.GetProperty("name").GetString());
+        var time = DateTimeOffset.Parse(args.GetProperty("time").GetString()!);
+        Assert.Equal(10, time.ToOffset(TimeSpan.FromHours(7)).Hour);
 
         await Post($"/api/appointments/{id}/confirm", null, accessToken: s.Landlord);
         Assert.Equal("AppointmentConfirmed", (await Latest(s.Tenant)).GetProperty("type").GetString());
@@ -184,6 +190,9 @@ public sealed class NotificationTests(ApiFactory api) : ApiTestBase(api)
         var rejected = await Latest(s.Landlord);
         Assert.Equal("ListingRejected", rejected.GetProperty("type").GetString());
         Assert.Contains("WrongPhotos: Ảnh mờ", rejected.GetProperty("body").GetString());
+        var rejection = rejected.GetProperty("data").GetProperty("args");
+        Assert.Equal(("WrongPhotos", "Ảnh mờ"), (rejection.GetProperty("reasons").GetString(), rejection.GetProperty("note").GetString()));
+        Assert.Equal(pending, rejected.GetProperty("data").GetProperty("roomId").GetString());
 
         await Api.ExecuteAsync("""
             insert into appointments (room_id, tenant_id, landlord_id, scheduled_at, status) values (@r, @t, @l, now() - interval '3 hours', 'Completed')
