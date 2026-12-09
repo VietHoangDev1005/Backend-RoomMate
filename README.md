@@ -87,13 +87,15 @@ Chi tiết từng API xem ở `/openapi/v1.json`; quy tắc nghiệp vụ xem SR
 | Chat, chặn, báo cáo | `/api/conversations/*`, `/api/reports` |
 | Thông báo (realtime `/hubs/realtime`, đẩy FCM) | `/api/notifications/*` |
 | Lượt thuê, phòng của tôi | `/api/tenancies/*`, `/api/users/me/tenancy` |
+| Ở ghép (hồ sơ, gợi ý theo điểm hợp nhau, lời mời, ẩn hồ sơ) | `/api/roommates/profile`, `/api/roommates/suggestions`, `/api/roommates/{userId}`, `/api/roommates/invitations/*`, `/api/roommates/hidden` |
 | AI (tìm bằng câu nói, đọc đồng hồ, viết mô tả) | `/api/ai/search`, `/api/ai/meter-reading`, `/api/ai/listing-description` |
 | Chỉ số điện nước, hóa đơn, thanh toán | `/api/tenancies/{id}/meter-readings`, `/api/tenancies/{id}/invoices`, `/api/invoices/*` |
 | Chia tiền chung (chi tiêu, số dư, trả nợ) | `/api/tenancies/{id}/expenses`, `/api/tenancies/{id}/balances`, `/api/expenses/*`, `/api/settlements/*` |
 | Quản trị (Admin, Staff) | `/api/admin/*` |
 
 Job nền (BackgroundService): dọn tài khoản chưa xác minh, bảo trì tin đăng, đồng bộ xã/phường, tính thời gian đi tới trường,
-trạng thái lịch xem, nhắc thông báo, lập hóa đơn và nhắc hạn. Admin xem tình trạng ở `/api/admin/jobs`.
+trạng thái lịch xem, nhắc thông báo, lập hóa đơn và nhắc hạn, ở ghép (hết hạn lời mời, tự tắt hồ sơ cũ, báo hồ sơ mới hợp).
+Admin xem tình trạng ở `/api/admin/jobs`.
 
 ## Database
 

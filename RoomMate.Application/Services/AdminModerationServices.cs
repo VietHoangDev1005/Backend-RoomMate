@@ -203,7 +203,10 @@ public sealed class AdminReportService(
     private static readonly string[] Types =
         [ReportTargetType.Room, ReportTargetType.User, ReportTargetType.Review, ReportTargetType.Message, ReportTargetType.RoommateProfile, ReportTargetType.Conversation];
 
-    /// <summary>Hành động hợp lệ theo loại đối tượng. Hội thoại chỉ bỏ qua: Admin đọc rồi xử lý tin nhắn hoặc người dùng cụ thể.</summary>
+    /// <summary>
+    /// Hành động hợp lệ theo loại đối tượng. Hội thoại chỉ bỏ qua: Admin đọc rồi xử lý tin nhắn hoặc người dùng cụ thể.
+    /// Hồ sơ ở ghép (target_id = user_id chủ hồ sơ): HideContent tạm ẩn, None bỏ qua và gỡ tạm ẩn (BR-36), LockUser khóa chủ hồ sơ.
+    /// </summary>
     private static readonly Dictionary<string, string[]> Actions = new()
     {
         [ReportTargetType.Room] = [ReportAction.None, ReportAction.HideContent, ReportAction.LockUser],
@@ -211,7 +214,7 @@ public sealed class AdminReportService(
         [ReportTargetType.Message] = [ReportAction.None, ReportAction.HideContent, ReportAction.LockUser],
         [ReportTargetType.User] = [ReportAction.None, ReportAction.LockUser],
         [ReportTargetType.Conversation] = [ReportAction.None],
-        [ReportTargetType.RoommateProfile] = [ReportAction.None],
+        [ReportTargetType.RoommateProfile] = [ReportAction.None, ReportAction.HideContent, ReportAction.LockUser],
     };
 
     public async Task<PagedResponse<ReportGroupResponse>> GetOpenAsync(string? targetType, int page, CancellationToken ct)
@@ -279,6 +282,19 @@ public sealed class AdminReportService(
                 if (await admin.GetRoomAsync(roomId, ct) is { ApprovalStatus: ApprovalStatus.Suspended, ReviewedById: null })
                     await roomReview.ReopenAsync(actorId, roomId, ct);
                 break;
+            case ReportAction.None when type == ReportTargetType.RoommateProfile && Guid.TryParse(targetId, out var ownerId):
+                // BR-36: bỏ qua báo cáo thì hồ sơ bị tạm ẩn hiện lại. Hồ sơ chỉ bị tạm ẩn khi có báo cáo đang mở (tự tạm ẩn)
+                // hoặc do chính Admin chọn HideContent, lúc đó mọi báo cáo đang mở đã đóng, nên ở đây chỉ gặp trường hợp tự tạm ẩn.
+                if (await admin.GetRoommateProfileAsync(ownerId, ct) is { SuspendedAt: not null } suspended)
+                {
+                    suspended.SuspendedAt = null;
+                    audit.Add(new AuditLog
+                    {
+                        ActorId = actorId, Action = AuditAction.ReopenRoommateProfile, TargetType = AuditTarget.RoommateProfile,
+                        TargetId = ownerId.ToString(), Reason = note, CreatedAt = now,
+                    });
+                }
+                break;
         }
 
         await unitOfWork.SaveChangesAsync(ct);
@@ -311,16 +327,32 @@ public sealed class AdminReportService(
                     });
                 }
                 break;
+            case ReportTargetType.RoommateProfile:
+                // Tạm ẩn (BR-36); người dùng không tự gỡ được. Đã bị tự tạm ẩn thì giữ nguyên.
+                var profile = await admin.GetRoommateProfileAsync(ParseGuid(targetId), ct) ?? throw TargetNotFound();
+                if (profile.SuspendedAt is null)
+                {
+                    profile.SuspendedAt = now;
+                    audit.Add(new AuditLog
+                    {
+                        ActorId = actorId, Action = AuditAction.SuspendRoommateProfile, TargetType = AuditTarget.RoommateProfile,
+                        TargetId = profile.UserId.ToString(), Reason = note, CreatedAt = now,
+                    });
+                }
+                break;
         }
     }
 
-    /// <summary>Người đăng nội dung bị báo cáo: chủ trọ của tin, người viết đánh giá, người gửi tin nhắn, hoặc chính người bị báo cáo.</summary>
+    /// <summary>
+    /// Người đăng nội dung bị báo cáo: chủ trọ của tin, người viết đánh giá, người gửi tin nhắn, chính người bị báo cáo,
+    /// hoặc chủ hồ sơ ở ghép (target_id chính là user_id).
+    /// </summary>
     private async Task<Guid?> OwnerAsync(string type, string targetId, CancellationToken ct) => type switch
     {
         ReportTargetType.Room => (await admin.GetRoomAsync(ParseGuid(targetId), ct))?.Property.LandlordId,
         ReportTargetType.Review => (await admin.GetReviewAsync(ParseGuid(targetId), ct))?.ReviewerId,
         ReportTargetType.Message => (await admin.GetMessageAsync(long.TryParse(targetId, out var id) ? id : 0, ct))?.SenderId,
-        ReportTargetType.User => Guid.TryParse(targetId, out var uid) ? uid : null,
+        ReportTargetType.User or ReportTargetType.RoommateProfile => Guid.TryParse(targetId, out var uid) ? uid : null,
         _ => null,
     };
 
@@ -341,6 +373,9 @@ public sealed class AdminReportService(
                 return new(type, id, user.FullName, user.Email, user.Status == UserStatus.Locked, Owner(user));
             case ReportTargetType.Conversation when Guid.TryParse(id, out var cid) && await admin.GetConversationAsync(cid, ct) is { } c:
                 return new(type, id, $"{c.UserA?.FullName} - {c.UserB?.FullName}", null, false, null);
+            // Hồ sơ ở ghép: tên chủ hồ sơ và lời giới thiệu; "đã ẩn" khi bị tạm ẩn hoặc chủ hồ sơ đã tắt.
+            case ReportTargetType.RoommateProfile when Guid.TryParse(id, out var ownerId) && await admin.GetRoommateProfileAsync(ownerId, ct) is { } profile:
+                return new(type, id, profile.User.FullName, Clip(profile.Bio), profile.SuspendedAt is not null || !profile.IsActive, Owner(profile.User));
             default:
                 return new(type, id, null, null, false, null);
         }

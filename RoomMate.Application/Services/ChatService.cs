@@ -13,6 +13,7 @@ namespace RoomMate.Application.Services;
 /// <summary>FR-CHAT-01 đến FR-CHAT-04, FR-TEN-06 (chat nhóm của lượt thuê), BR-30, BR-31, BR-36.</summary>
 public sealed class ChatService(
     IChatRepository chat,
+    IRoommateRepository roommates,
     IUserRepository users,
     IRealtimePublisher realtime,
     INotificationService notifications,
@@ -76,7 +77,10 @@ public sealed class ChatService(
     {
         var (content, images) = ChatValidator.ValidateMessage(request);
         var sender = await EnsureActiveAsync(userId, ct);
-        var conversation = await FindAsync(conversationId, userId, ct);
+        var conversation = await FindAsync(conversationId, userId, ct, includeUnacceptedRoommate: true);
+        // BR-45: hai người chỉ chat được sau khi lời mời ở ghép được chấp nhận.
+        if (IsUnacceptedRoommate(conversation))
+            throw new AppException(403, "ROOMMATE_NOT_ACCEPTED", "You can chat once the roommate invitation is accepted.");
         var recipients = Recipients(conversation, userId);
         if (conversation.Type != ConversationType.Household)
         {
@@ -155,6 +159,8 @@ public sealed class ChatService(
         var (type, targetId, reason, description) = ChatValidator.ValidateReport(request);
         await EnsureActiveAsync(userId, ct);
         await EnsureReportableAsync(userId, type, targetId, ct);
+        // Một dạng id duy nhất để đếm đúng số người báo cáo cùng hồ sơ (BR-36).
+        if (type == ReportTargetType.RoommateProfile) targetId = Guid.Parse(targetId).ToString();
         if (await chat.HasOpenReportAsync(userId, type, targetId, ct))
             throw new AppException(409, "REPORT_EXISTS", "You already have an open report for this.");
 
@@ -167,6 +173,7 @@ public sealed class ChatService(
         chat.AddReport(report);
         await unitOfWork.SaveChangesAsync(ct);
         if (type == ReportTargetType.Room) await AutoHideRoomAsync(Guid.Parse(targetId), now, ct);
+        if (type == ReportTargetType.RoommateProfile) await AutoSuspendRoommateProfileAsync(Guid.Parse(targetId), now, ct);
         return new ReportResponse(report.Id, type, targetId, reason, report.Status, now);
     }
 
@@ -191,7 +198,23 @@ public sealed class ChatService(
             new Dictionary<string, string> { ["roomId"] = room.Id.ToString() }, ct);
     }
 
-    /// <summary>Chỉ báo cáo được thứ mình thấy: hội thoại hoặc tin nhắn mình tham gia, tin phòng và đánh giá đang hiển thị, người dùng khác còn tồn tại.</summary>
+    /// <summary>
+    /// BR-36: hồ sơ ở ghép có báo cáo đang mở từ đủ người khác nhau thì tự tạm ẩn (suspended_at). Người dùng không tự gỡ được;
+    /// Admin/Staff bỏ qua báo cáo thì hồ sơ hiện lại (xem AdminReportService).
+    /// </summary>
+    private async Task AutoSuspendRoommateProfileAsync(Guid ownerId, DateTime now, CancellationToken ct)
+    {
+        if (await chat.CountOpenReportersAsync(ReportTargetType.RoommateProfile, ownerId.ToString(), ct) < AutoHideReporters) return;
+        var profile = await roommates.GetProfileAsync(ownerId, ct);
+        if (profile is not { SuspendedAt: null }) return;
+        profile.SuspendedAt = now;
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Chỉ báo cáo được thứ mình thấy: hội thoại hoặc tin nhắn mình tham gia, tin phòng và đánh giá đang hiển thị, người dùng khác còn tồn tại,
+    /// hồ sơ ở ghép đang hiển thị của người khác mà chủ hồ sơ không chặn mình (BR-31).
+    /// </summary>
     private async Task EnsureReportableAsync(Guid userId, string type, string targetId, CancellationToken ct)
     {
         var found = type switch
@@ -204,6 +227,8 @@ public sealed class ChatService(
                 && await chat.GetReportableRoomAsync(rid, ct) is { ApprovalStatus: ApprovalStatus.Approved } room && room.Property.LandlordId != userId,
             ReportTargetType.Review => Guid.TryParse(targetId, out var vid)
                 && await chat.GetVisibleReviewAsync(vid, ct) is { } review && review.ReviewerId != userId,
+            ReportTargetType.RoommateProfile => Guid.TryParse(targetId, out var pid) && pid != userId
+                && await roommates.GetVisibleProfileAsync(pid, ct) is not null && !await chat.IsBlockedAsync(pid, userId, ct),
             _ => Guid.TryParse(targetId, out var uid) && uid != userId && await users.GetByIdAsync(uid, ct) is not null,
         };
         if (!found) throw new AppException(404, "REPORT_TARGET_NOT_FOUND", "The reported item was not found.");
@@ -219,13 +244,20 @@ public sealed class ChatService(
         return user;
     }
 
-    private async Task<Conversation> FindAsync(Guid conversationId, Guid userId, CancellationToken ct)
+    /// <summary>
+    /// Hội thoại mình tham gia. Lời mời ở ghép chưa được chấp nhận coi như không có (BR-45: chỉ xem qua /api/roommates/invitations),
+    /// trừ khi <paramref name="includeUnacceptedRoommate"/> để gửi tin trả lỗi 403 rõ ràng.
+    /// </summary>
+    private async Task<Conversation> FindAsync(Guid conversationId, Guid userId, CancellationToken ct, bool includeUnacceptedRoommate = false)
     {
         var conversation = await chat.GetConversationAsync(conversationId, ct);
-        return conversation is not null && IsParticipant(conversation, userId)
+        return conversation is not null && IsParticipant(conversation, userId) && (includeUnacceptedRoommate || !IsUnacceptedRoommate(conversation))
             ? conversation
             : throw new AppException(404, "CONVERSATION_NOT_FOUND", "Conversation not found.");
     }
+
+    private static bool IsUnacceptedRoommate(Conversation c) =>
+        c.Type == ConversationType.Roommate && c.RequestStatus != RoommateRequestStatus.Accepted;
 
     private static Guid Other(Conversation c, Guid userId) => c.UserAId == userId ? c.UserBId!.Value : c.UserAId!.Value;
 

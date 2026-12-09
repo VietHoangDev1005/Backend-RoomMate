@@ -157,6 +157,8 @@ builder.Services.AddSingleton<NotificationJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NotificationJob>());
 builder.Services.AddSingleton<InvoiceJob>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<InvoiceJob>());
+builder.Services.AddSingleton<RoommateJob>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<RoommateJob>());
 
 // ---------- API ----------
 // Mọi response của controller theo quy ước APIResponse { statusCode, message, content, error }.

@@ -34,6 +34,8 @@ public sealed class ChatRepository(AppDbContext db) : IChatRepository
         var rows = await WithDetails().AsNoTracking()
             .Where(c => c.UserAId == userId || c.UserBId == userId || (c.Type == ConversationType.Household
                 && c.Tenancy!.TenancyMembers.Any(m => m.UserId == userId && m.Status == TenancyMemberStatus.Active)))
+            // BR-45: lời mời ở ghép chưa được chấp nhận không phải cuộc chat; chỉ hiện ở /api/roommates/invitations.
+            .Where(c => c.Type != ConversationType.Roommate || c.RequestStatus == RoommateRequestStatus.Accepted)
             .OrderByDescending(c => c.LastMessageAt ?? c.CreatedAt)
             .Select(c => new
             {

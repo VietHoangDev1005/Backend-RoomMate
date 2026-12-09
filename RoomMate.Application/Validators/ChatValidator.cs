@@ -11,9 +11,12 @@ public static partial class ChatValidator
     public const int MaxContent = 2000;
     public const int MaxImages = 5;
 
-    /// <summary>FR-RPT-01; hồ sơ ở ghép (RoommateProfile) thêm khi làm FR-RM.</summary>
+    /// <summary>FR-RPT-01, FR-RM-07 (RoommateProfile: target_id là user_id của chủ hồ sơ).</summary>
     public static readonly string[] ReportTargets =
-        [ReportTargetType.Room, ReportTargetType.User, ReportTargetType.Review, ReportTargetType.Message, ReportTargetType.Conversation];
+    [
+        ReportTargetType.Room, ReportTargetType.User, ReportTargetType.Review, ReportTargetType.Message, ReportTargetType.Conversation,
+        ReportTargetType.RoommateProfile,
+    ];
 
     public static readonly string[] ReportReasons =
         [ReportReason.FakeOrScam, ReportReason.WrongInformation, ReportReason.AlreadyRented, ReportReason.Inappropriate, ReportReason.Other];
