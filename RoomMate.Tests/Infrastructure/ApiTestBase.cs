@@ -136,11 +136,14 @@ public abstract class ApiTestBase
         allowPets = true,
     };
 
+    private static int _roomCodeSeq;
+
+    /// <summary>Mã phòng không trùng trong dãy (BR-12): mặc định mỗi lần gọi một mã mới, truyền roomCode để thử mã cụ thể.</summary>
     protected static object RoomBody(string description = Description, int images = 3, long rent = 2_500_000, long deposit = 2_500_000,
-        string? status = null, int[]? amenityIds = null) => new
+        string? status = null, int[]? amenityIds = null, string? roomCode = null) => new
     {
         title = "Phòng trọ 20m² gần Bách khoa",
-        roomCode = "A101",
+        roomCode = roomCode ?? $"A{Interlocked.Increment(ref _roomCodeSeq)}",
         roomType = "BoardingRoom",
         areaM2 = 20.5m,
         floor = 1,
