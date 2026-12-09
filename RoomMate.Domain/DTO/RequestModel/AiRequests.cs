@@ -11,7 +11,8 @@ public record MeterReadRequest(string? ImageUrl, string? MeterType);
 
 /// <summary>
 /// FR-AI-03: thông tin chủ trọ đang soạn (bản nháp có thể chưa lưu). PropertyId là dãy trọ của chính chủ trọ: lấy khu vực,
-/// giá điện nước, phí, giờ giấc và trường gần từ dãy. Gọi lại để "Viết lại" ra bản khác.
+/// giờ giấc và trường gần từ dãy. Không nhận giá thuê, tiền cọc hay phí: mô tả không ghi số tiền, vì giá đổi sau khi đăng
+/// (sửa tin, sửa dãy) thì mô tả sẽ sai; trang phòng đã có bảng giá luôn lấy giá mới nhất. Gọi lại để "Viết lại" ra bản khác.
 /// </summary>
 public record ListingDescriptionRequest(
     Guid? PropertyId,
@@ -20,6 +21,4 @@ public record ListingDescriptionRequest(
     short? Floor,
     short? MaxOccupants,
     string? GenderRestriction,
-    long? MonthlyRent,
-    long? Deposit,
     List<int>? AmenityIds);
