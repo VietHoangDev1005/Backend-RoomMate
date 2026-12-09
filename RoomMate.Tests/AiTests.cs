@@ -283,11 +283,16 @@ public sealed class AiTests(ApiFactory api) : ApiTestBase(api)
         Assert.Contains("Never mention rent", sent.SystemInstruction);
         Assert.Equal(0.9, sent.Temperature);
 
-        // Bản nháp quá ngắn hoặc có số điện thoại/link: báo tạm thời không khả dụng, không trừ lượt.
+        // Bản nháp quá ngắn, có số điện thoại/link hay có số tiền: báo tạm thời không khả dụng, không trừ lượt.
         Gemini.Responder = _ => FakeGeminiClient.Reply(new { description = "Nice room." });
         await AssertError(await Post("/api/ai/listing-description", body, accessToken: landlord), HttpStatusCode.ServiceUnavailable, "AI_UNAVAILABLE");
         Gemini.Responder = _ => FakeGeminiClient.Reply(new { description = text + " Call 0912 345 678." });
         await AssertError(await Post("/api/ai/listing-description", body, accessToken: landlord), HttpStatusCode.ServiceUnavailable, "AI_UNAVAILABLE");
+        foreach (var money in new[] { " Rent is 2,500,000 VND a month.", " Electricity costs 3.500 per kWh.", " Only 3 triệu per month.", " Parking is 100k." })
+        {
+            Gemini.Responder = _ => FakeGeminiClient.Reply(new { description = text + money });
+            await AssertError(await Post("/api/ai/listing-description", body, accessToken: landlord), HttpStatusCode.ServiceUnavailable, "AI_UNAVAILABLE");
+        }
         Gemini.Responder = _ => throw new AppException(503, "AI_QUOTA_EXHAUSTED", "x");
         await AssertError(await Post("/api/ai/listing-description", body, accessToken: landlord), HttpStatusCode.ServiceUnavailable, "AI_UNAVAILABLE");
         Assert.Equal(1L, await Api.ScalarAsync<long>("""

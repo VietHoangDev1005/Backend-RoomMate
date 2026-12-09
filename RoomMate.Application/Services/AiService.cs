@@ -325,8 +325,9 @@ public sealed class AiService(
         }
 
         var words = description?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length ?? 0;
-        // BR-75, BR-12: đủ độ dài, không chứa số điện thoại hay đường link; sai thì coi như AI lỗi (không trừ lượt).
-        if (description is null || words is < 100 or > 350 || description.Length > 3000 || ListingValidator.ContainsContactInfo(description))
+        // BR-75, BR-12: đủ độ dài, không chứa số điện thoại, đường link hay số tiền; sai thì coi như AI lỗi (không trừ lượt).
+        if (description is null || words is < 100 or > 350 || description.Length > 3000 || ListingValidator.ContainsContactInfo(description)
+            || ListingValidator.ContainsMoneyAmount(description))
         {
             await LogFailureAsync(AiFeature.ListingDescription, caller, null, now, reply, "AI_OUTPUT_INVALID", ct);
             throw Unavailable();
