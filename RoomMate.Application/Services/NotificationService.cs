@@ -48,7 +48,7 @@ public sealed class NotificationService(
         var notification = new Notification
         {
             Id = Guid.CreateVersion7(), UserId = userId, Type = type, Title = title, Body = body,
-            Data = JsonSerializer.Serialize(data, Json), CreatedAt = Now(),
+            Data = JsonSerializer.Serialize(Stored(data, args), Json), CreatedAt = Now(),
         };
         notifications.Add(notification);
         await unitOfWork.SaveChangesAsync(ct);
@@ -169,6 +169,18 @@ public sealed class NotificationService(
         var payload = new Dictionary<string, string>(data) { ["type"] = type };
         if (notificationId is { } id) payload["notificationId"] = id.ToString();
         pushQueue.Enqueue(new PushMessage(user.Id, type, title, body, payload));
+    }
+
+    /// <summary>
+    /// notifications.data trong app: các mã để mở đúng màn hình, kèm "args" là các giá trị đã chèn vào câu tiếng Anh (tên người,
+    /// tên phòng, giờ hẹn UTC dạng ISO 8601, lý do...). Hệ thống lưu tiếng Anh (NFR-16), còn web/app dựng lại câu theo ngôn ngữ
+    /// người dùng chọn từ type + args. Thông báo đẩy vẫn chỉ gửi data phẳng như trước.
+    /// </summary>
+    private static Dictionary<string, object> Stored(IReadOnlyDictionary<string, string> data, IReadOnlyDictionary<string, string> args)
+    {
+        var stored = data.ToDictionary(kv => kv.Key, kv => (object)kv.Value);
+        if (args.Count > 0) stored["args"] = args;
+        return stored;
     }
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
