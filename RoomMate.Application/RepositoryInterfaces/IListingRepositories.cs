@@ -47,6 +47,12 @@ public interface IListingRepository
 
     Task<int> CountRoomsAsync(Guid propertyId, CancellationToken ct);
 
+    /// <summary>
+    /// BR-12: dãy đã có phòng khác (chưa xóa) dùng mã phòng này chưa, không phân biệt hoa thường;
+    /// <paramref name="exceptRoomId"/> là phòng đang sửa (giữ nguyên mã của chính nó thì không tính).
+    /// </summary>
+    Task<bool> RoomCodeTakenAsync(Guid propertyId, string roomCode, Guid? exceptRoomId, CancellationToken ct);
+
     /// <summary>Có kèm Property (tracked, để sửa).</summary>
     Task<Room?> GetRoomAsync(Guid id, Guid landlordId, CancellationToken ct);
 

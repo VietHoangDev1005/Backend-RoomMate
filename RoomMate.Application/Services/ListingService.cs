@@ -134,6 +134,7 @@ public sealed class ListingService(
         var now = Now();
         var input = ListingValidator.ValidateRoom(request, Today(now), forCreate: true);
         await EnsureAmenitiesAsync(input.AmenityIds, [], ct);
+        await EnsureRoomCodeFreeAsync(property.Id, input.RoomCode, null, ct);
 
         // BR-11: tin mới bắt đầu ở Chờ duyệt.
         var room = new Room
@@ -184,6 +185,7 @@ public sealed class ListingService(
         var input = ListingValidator.ValidateRoom(request, Today(now), forCreate: false);
         // BR-83: tiện ích đã chọn trước khi bị ẩn vẫn giữ được.
         await EnsureAmenitiesAsync(input.AmenityIds, room.AmenityIds, ct);
+        await EnsureRoomCodeFreeAsync(room.PropertyId, input.RoomCode, room.Id, ct);
 
         var imagesJson = JsonSerializer.Serialize(input.Images, JsonOptions);
         var keyFieldsChanged = input.Title != room.Title || input.Description != room.Description
@@ -281,6 +283,20 @@ public sealed class ListingService(
         if (ward.RetiredAt is not null)
             throw Invalid("wardId", "This ward no longer exists after an administrative merger. Choose the ward it now belongs to.");
         return ward;
+    }
+
+    /// <summary>
+    /// BR-12: mã phòng là cách chủ trọ và người thuê gọi phòng trong một dãy (lịch xem, tin nhắn, hóa đơn) nên không được trùng
+    /// trong cùng dãy, không phân biệt hoa thường. Phòng không có mã thì không cần kiểm tra. Hai request song song vẫn bị unique
+    /// index ux_rooms_property_room_code chặn (409 DUPLICATE_RECORD qua ExceptionMiddleware).
+    /// </summary>
+    private async Task EnsureRoomCodeFreeAsync(Guid propertyId, string? roomCode, Guid? exceptRoomId, CancellationToken ct)
+    {
+        if (roomCode is null || !await listings.RoomCodeTakenAsync(propertyId, roomCode, exceptRoomId, ct)) return;
+        throw new AppException(409, "ROOM_CODE_TAKEN", "Another room in this property already uses this room code.")
+        {
+            Errors = new Dictionary<string, string[]> { ["roomCode"] = ["Another room in this property already uses this room code."] },
+        };
     }
 
     private async Task EnsureAmenitiesAsync(List<int> ids, List<int> alreadySelected, CancellationToken ct)
