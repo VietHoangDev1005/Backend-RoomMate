@@ -67,6 +67,14 @@ public sealed class ListingRepository(AppDbContext db) : IListingRepository
 
     public Task<int> CountRoomsAsync(Guid propertyId, CancellationToken ct) => db.Rooms.CountAsync(r => r.PropertyId == propertyId, ct);
 
+    // Khớp unique index ux_rooms_property_room_code (property_id, lower(room_code)); phòng đã xóa bị query filter bỏ qua.
+    public Task<bool> RoomCodeTakenAsync(Guid propertyId, string roomCode, Guid? exceptRoomId, CancellationToken ct)
+    {
+        var code = roomCode.ToLower();
+        return db.Rooms.AnyAsync(r => r.PropertyId == propertyId && r.RoomCode != null && r.RoomCode.ToLower() == code
+            && (exceptRoomId == null || r.Id != exceptRoomId), ct);
+    }
+
     public Task<Room?> GetRoomAsync(Guid id, Guid landlordId, CancellationToken ct) =>
         db.Rooms.Include(r => r.Property).FirstOrDefaultAsync(r => r.Id == id && r.Property.LandlordId == landlordId, ct);
 

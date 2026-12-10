@@ -281,6 +281,9 @@ COMMENT ON COLUMN rooms.boost_started_at IS 'Thời điểm bắt đầu đẩy 
 -- BR-20: danh sách tìm kiếm chỉ gồm tin đã duyệt, còn trống hoặc sắp trống, chưa xóa.
 CREATE INDEX ix_rooms_searchable ON rooms (approval_status, status, monthly_rent) WHERE deleted_at IS NULL;
 CREATE INDEX ix_rooms_property_id ON rooms (property_id);
+-- BR-12: mã phòng không trùng trong một dãy (không phân biệt hoa thường); phòng đã xóa, phòng không có mã không tính.
+CREATE UNIQUE INDEX ux_rooms_property_room_code ON rooms (property_id, lower(room_code))
+    WHERE deleted_at IS NULL AND room_code IS NOT NULL;
 CREATE INDEX ix_rooms_amenity_ids ON rooms USING gin (amenity_ids);
 CREATE INDEX ix_rooms_boost_ends_at ON rooms (boost_ends_at) WHERE boost_ends_at IS NOT NULL;
 CREATE INDEX ix_rooms_last_confirmed_at ON rooms (last_confirmed_at) WHERE approval_status = 'Approved' AND deleted_at IS NULL;

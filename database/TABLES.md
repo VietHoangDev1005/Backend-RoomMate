@@ -148,7 +148,7 @@ Không có trạng thái "Nháp": nháp nằm ở app, phòng chỉ được t�
 |---|---|
 | `property_id` | Thuộc dãy trọ nào → `properties`. |
 | `title` | Tiêu đề tin, 20–100 ký tự. |
-| `room_code` | Mã/số phòng nội bộ của chủ (VD: "P.203"). |
+| `room_code` | Mã/số phòng nội bộ của chủ (VD: "P.203"). Không trùng trong một dãy, không phân biệt hoa thường (`ux_rooms_property_room_code`, bỏ qua phòng đã xóa). |
 | `room_type` | `BoardingRoom` (phòng trọ), `MiniApartment` (căn hộ mini), `Dormitory` (ký túc xá/sleepbox), `WholeHouse` (nguyên căn). |
 | `area_m2` | Diện tích 5–200 m². |
 | `floor` | Tầng. |
