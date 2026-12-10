@@ -68,6 +68,7 @@ public static class RoommateValidator
 
         var bio = string.IsNullOrWhiteSpace(r.Bio) ? null : r.Bio.Trim();
         if (bio is { Length: > MaxBio }) errors["bio"] = ["Bio must not exceed 1,000 characters."];
+        else if (bio is not null && ListingValidator.ContainsContactInfo(bio)) errors["bio"] = [ContactInfoNotAllowed];
 
         // FR-RM-06: gắn tối đa một trong hai.
         if (r.RoomId is not null && r.TenancyId is not null) errors["roomId"] = ["Attach either a listed room or your tenancy, not both."];
@@ -79,13 +80,26 @@ public static class RoommateValidator
             bio, r.RoomId, r.TenancyId);
     }
 
-    /// <summary>Lời nhắn kèm lời mời: tùy chọn, đã trim, tối đa 500 ký tự.</summary>
+    /// <summary>
+    /// BR-41, BR-44: giới thiệu và lời nhắn kèm lời mời hiện cho người khác trước khi lời mời được chấp nhận, nên không được
+    /// có số điện thoại, email hay đường link; không thì liên lạc riêng được mà không cần chấp nhận (hồ sơ hứa không lộ liên lạc).
+    /// </summary>
+    public const string ContactInfoNotAllowed =
+        "Remove phone numbers, emails and links. You can chat in the app once a roommate invitation is accepted.";
+
+    /// <summary>Lời nhắn kèm lời mời: tùy chọn, đã trim, tối đa 500 ký tự, không có số điện thoại, email hay link.</summary>
     public static string? ValidateInvitationMessage(string? message)
     {
         var text = string.IsNullOrWhiteSpace(message) ? null : message.Trim();
-        if (text is { Length: > MaxInvitationMessage })
+        var error = text switch
+        {
+            { Length: > MaxInvitationMessage } => $"Message must not exceed {MaxInvitationMessage} characters.",
+            not null when ListingValidator.ContainsContactInfo(text) => ContactInfoNotAllowed,
+            _ => null,
+        };
+        if (error is not null)
             throw new AppException(400, "VALIDATION_FAILED", "One or more fields are invalid.")
-            { Errors = new Dictionary<string, string[]> { ["message"] = [$"Message must not exceed {MaxInvitationMessage} characters."] } };
+            { Errors = new Dictionary<string, string[]> { ["message"] = [error] } };
         return text;
     }
 

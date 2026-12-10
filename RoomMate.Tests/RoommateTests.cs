@@ -56,6 +56,11 @@ public sealed class RoommateTests(ApiFactory api) : ApiTestBase(api)
                      (Body(area.Wards[..1], sleep: "Never"), "sleepSchedule"),
                      (Body(area.Wards[..1], guests: "Always"), "guestFrequency"),
                      (Body(area.Wards[..1], bio: new string('a', 1001)), "bio"),
+                     // Giới thiệu hiện trước khi chấp nhận lời mời: không cho ghi cách liên lạc riêng.
+                     (Body(area.Wards[..1], bio: "Liên hệ mình qua số 0901 234 567 hoặc zalo nhé"), "bio"),
+                     (Body(area.Wards[..1], bio: "Nhắn mình qua +84901234567"), "bio"),
+                     (Body(area.Wards[..1], bio: "Email mình: ha.tran@gmail.com"), "bio"),
+                     (Body(area.Wards[..1], bio: "Facebook: https://facebook.com/ha.tran"), "bio"),
                      (Body(area.Wards[..1], roomId: Guid.NewGuid(), tenancyId: Guid.NewGuid()), "roomId"),
                      (Body(area.Wards[..1], roomId: Guid.NewGuid()), "roomId"),
                      (Body(area.Wards[..1], tenancyId: Guid.NewGuid()), "tenancyId"),
@@ -312,6 +317,13 @@ public sealed class RoommateTests(ApiFactory api) : ApiTestBase(api)
 
         await AssertError(await Post($"/api/roommates/{b.Id}/invitations", new { message = new string('x', 501) }, accessToken: a.Token),
             HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+        // Người nhận đọc được lời nhắn trước khi chấp nhận: không cho gửi kèm số điện thoại, email hay link.
+        foreach (var contact in new[] { "Gọi mình 0901.234.567 nhé", "Mail mình ha@gmail.com", "Zalo: zalo.me/0901234567" })
+        {
+            var error = await AssertError(await Post($"/api/roommates/{b.Id}/invitations", new { message = contact }, accessToken: a.Token),
+                HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+            Assert.True(error.GetProperty("errors").TryGetProperty("message", out _), $"Expected a message error for \"{contact}\": {error}");
+        }
         var sent = await Post($"/api/roommates/{b.Id}/invitations", new { message = "  Mình cũng học gần đây, ở ghép nhé?  " }, accessToken: a.Token);
         Assert.Equal(HttpStatusCode.Created, sent.StatusCode);
         var invitation = await Json(sent);
