@@ -80,7 +80,9 @@ public sealed class AdminReviewService(
         var rejection = string.Join(", ", reasons) + (note is null ? "" : $": {note}");
         Log(adminId, AuditAction.RejectRoom, room.Id, rejection);
         await unitOfWork.SaveChangesAsync(ct);
-        await NotifyLandlordAsync(room, NotificationType.ListingRejected, rejection, ct);
+        // "reasons" (mã, cách nhau dấu phẩy) và "note" riêng để web/app hiện lý do bằng ngôn ngữ của chủ trọ.
+        await NotifyLandlordAsync(room, NotificationType.ListingRejected, rejection, ct,
+            new Dictionary<string, string> { ["reasons"] = string.Join(",", reasons), ["note"] = note ?? "" });
         return ToResponse(room);
     }
 
@@ -121,9 +123,9 @@ public sealed class AdminReviewService(
 
     // ----- Hỗ trợ -----
 
-    private Task NotifyLandlordAsync(Room room, string type, string? reason, CancellationToken ct)
+    private Task NotifyLandlordAsync(Room room, string type, string? reason, CancellationToken ct, Dictionary<string, string>? extra = null)
     {
-        var args = new Dictionary<string, string> { ["room"] = room.Title };
+        var args = new Dictionary<string, string>(extra ?? []) { ["room"] = room.Title };
         if (reason is not null) args["reason"] = reason;
         return notifications.NotifyAsync(room.Property.LandlordId, type, args, new Dictionary<string, string> { ["roomId"] = room.Id.ToString() }, ct);
     }

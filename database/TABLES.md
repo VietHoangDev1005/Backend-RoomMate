@@ -332,7 +332,7 @@ Giữ 90 ngày.
 | `user_id` | Người nhận. |
 | `type` | Loại thông báo (VD: `AppointmentConfirmed`), app dựa vào đây để chọn icon/màn hình. |
 | `title` / `body` | Tiêu đề và nội dung. |
-| `data` | JSON chứa id liên quan để bấm vào mở đúng màn hình. |
+| `data` | JSON chứa id liên quan để bấm vào mở đúng màn hình, kèm `args` là giá trị gốc đã chèn vào `title`/`body` (tên người, tên phòng, giờ UTC ISO 8601, lý do...) để web/app dựng lại câu theo ngôn ngữ người dùng. Thông báo tạo trước 12/2026 không có `args`. |
 | `read_at` | Lúc đọc; null = chưa đọc. |
 
 ---
