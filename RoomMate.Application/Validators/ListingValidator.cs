@@ -188,6 +188,15 @@ public static partial class ListingValidator
     /// <summary>BR-12: văn bản có số điện thoại hoặc đường link.</summary>
     public static bool ContainsContactInfo(string text) => PhoneInTextRegex().IsMatch(text) || LinkRegex().IsMatch(text);
 
+    /// <summary>
+    /// FR-AI-03: văn bản có số tiền (2,500,000 / 2.500.000 / 2500000 / 3,5 triệu / 100k / VND, đồng). Dùng cho mô tả AI viết:
+    /// giá nằm cứng trong mô tả sẽ sai khi chủ trọ đổi giá. Số nhỏ như diện tích 20.5, tầng 2, 1.2 km không bị tính.
+    /// </summary>
+    public static bool ContainsMoneyAmount(string text) => MoneyInTextRegex().IsMatch(text);
+
+    [GeneratedRegex(@"\d{1,3}(?:[.,]\d{3})+(?!\d)|\d{4,}|\d\s*(?:k|tr|triệu|million|thousand)\b|\b(?:vnd|vnđ|đồng|dong)\b|\d\s*đ\b", RegexOptions.IgnoreCase)]
+    private static partial Regex MoneyInTextRegex();
+
     // Số điện thoại Việt Nam viết liền hoặc cách bằng dấu cách/chấm/gạch: 0xxxxxxxxx, +84xxxxxxxxx, 84xxxxxxxxx.
     [GeneratedRegex(@"(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){9}(?!\d)")]
     private static partial Regex PhoneInTextRegex();

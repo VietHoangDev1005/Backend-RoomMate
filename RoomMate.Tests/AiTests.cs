@@ -257,8 +257,7 @@ public sealed class AiTests(ApiFactory api) : ApiTestBase(api)
         await Api.ExecuteAsync("delete from property_campus_travel where property_id = @p; insert into property_campus_travel (property_id, campus_id, straight_line_meters, road_distance_meters, motorbike_seconds) values (@p, @c, 100, 1200, 240)",
             ("p", Guid.Parse(propertyId)), ("c", campusId));
         var ac = await Api.ScalarAsync<int>("select id from amenities where code = 'air_conditioner'");
-        var body = new { propertyId, roomType = "BoardingRoom", areaM2 = 20.5, maxOccupants = 2, monthlyRent = 2_500_000, deposit = 2_500_000,
-            genderRestriction = "Female", amenityIds = new[] { ac } };
+        var body = new { propertyId, roomType = "BoardingRoom", areaM2 = 20.5, maxOccupants = 2, genderRestriction = "Female", amenityIds = new[] { ac } };
         var text = string.Join(' ', Enumerable.Repeat("A bright and quiet room for students near campus.", 20)); // 160 từ
         Gemini.Responder = _ => FakeGeminiClient.Reply(new { description = text });
 
@@ -273,15 +272,27 @@ public sealed class AiTests(ApiFactory api) : ApiTestBase(api)
             """, ("p", Guid.Parse(propertyId)));
         foreach (var value in personal!.Split('|'))
             Assert.DoesNotContain(value, sent.UserText + sent.SystemInstruction);
-        foreach (var fact in new[] { "Phường Thử", "Air conditioner", "2500000", "Female", "23:00", "Đại học Mô Tả Thử", "1.2", "\"motorbikeMinutes\":4" })
+        foreach (var fact in new[] { "Phường Thử", "Air conditioner", "Female", "23:00", "Đại học Mô Tả Thử", "1.2", "\"motorbikeMinutes\":4" })
             Assert.True(sent.UserText.Contains(fact), fact + " missing in " + sent.UserText.Replace('\n', ' '));
+        // Không gửi giá: mô tả lưu cứng trong tin sẽ sai khi chủ trọ đổi giá thuê hay giá điện nước của dãy.
+        var fees = await Api.ScalarAsync<string>("""
+            select concat_ws('|', electricity_price, water_price, internet_fee, parking_fee) from properties where id = @p
+            """, ("p", Guid.Parse(propertyId)));
+        foreach (var fact in new[] { "Vnd", "Price", "Fee", "rent", "deposit" }.Concat(fees!.Split('|').Where(f => f.Length >= 4)))
+            Assert.False(sent.UserText.Contains(fact, StringComparison.OrdinalIgnoreCase), fact + " sent in " + sent.UserText.Replace('\n', ' '));
+        Assert.Contains("Never mention rent", sent.SystemInstruction);
         Assert.Equal(0.9, sent.Temperature);
 
-        // Bản nháp quá ngắn hoặc có số điện thoại/link: báo tạm thời không khả dụng, không trừ lượt.
+        // Bản nháp quá ngắn, có số điện thoại/link hay có số tiền: báo tạm thời không khả dụng, không trừ lượt.
         Gemini.Responder = _ => FakeGeminiClient.Reply(new { description = "Nice room." });
         await AssertError(await Post("/api/ai/listing-description", body, accessToken: landlord), HttpStatusCode.ServiceUnavailable, "AI_UNAVAILABLE");
         Gemini.Responder = _ => FakeGeminiClient.Reply(new { description = text + " Call 0912 345 678." });
         await AssertError(await Post("/api/ai/listing-description", body, accessToken: landlord), HttpStatusCode.ServiceUnavailable, "AI_UNAVAILABLE");
+        foreach (var money in new[] { " Rent is 2,500,000 VND a month.", " Electricity costs 3.500 per kWh.", " Only 3 triệu per month.", " Parking is 100k." })
+        {
+            Gemini.Responder = _ => FakeGeminiClient.Reply(new { description = text + money });
+            await AssertError(await Post("/api/ai/listing-description", body, accessToken: landlord), HttpStatusCode.ServiceUnavailable, "AI_UNAVAILABLE");
+        }
         Gemini.Responder = _ => throw new AppException(503, "AI_QUOTA_EXHAUSTED", "x");
         await AssertError(await Post("/api/ai/listing-description", body, accessToken: landlord), HttpStatusCode.ServiceUnavailable, "AI_UNAVAILABLE");
         Assert.Equal(1L, await Api.ScalarAsync<long>("""

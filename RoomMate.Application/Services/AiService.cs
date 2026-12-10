@@ -277,9 +277,7 @@ public sealed class AiService(
             .FirstOrDefault(t => string.Equals(t, request.RoomType?.Trim(), StringComparison.OrdinalIgnoreCase));
         if (roomType is null) errors["roomType"] = ["Room type must be BoardingRoom, MiniApartment, Dormitory or WholeHouse."];
         if (request.AreaM2 is not (> 0 and <= 1000)) errors["areaM2"] = ["Area must be between 1 and 1,000 m²."];
-        if (request.MonthlyRent is not (> 0 and <= 100_000_000)) errors["monthlyRent"] = ["Monthly rent must be between 1 and 100,000,000 VND."];
         if (request.MaxOccupants is not (>= 1 and <= 20)) errors["maxOccupants"] = ["Maximum occupants must be between 1 and 20."];
-        if (request.Deposit is < 0) errors["deposit"] = ["Deposit must not be negative."];
         var gender = new[] { GenderRestriction.Any, GenderRestriction.Male, GenderRestriction.Female }
             .FirstOrDefault(g => string.Equals(g, request.GenderRestriction?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? GenderRestriction.Any;
         if (errors.Count > 0) throw new AppException(400, "VALIDATION_FAILED", "One or more fields are invalid.") { Errors = errors };
@@ -304,15 +302,11 @@ public sealed class AiService(
             }).ToList();
 
         // BR-72: chỉ thông số phòng và khu vực (xã/phường, tỉnh); không gửi tên dãy, số nhà, tên hay số điện thoại chủ trọ.
+        // Không gửi giá thuê, tiền cọc, giá điện nước hay phí: mô tả lưu cứng trong tin, giá đổi sau đó thì mô tả sai
+        // (trang phòng có bảng giá riêng luôn lấy giá mới nhất).
         var facts = new
         {
             roomType, areaM2 = request.AreaM2, floor = request.Floor, maxOccupants = request.MaxOccupants, genderRestriction = gender,
-            monthlyRentVnd = request.MonthlyRent, depositVnd = request.Deposit,
-            electricityPricePerKwhVnd = property.ElectricityPrice,
-            water = new { priceVnd = property.WaterPrice, billing = property.WaterBillingType },
-            internet = new { feeVnd = property.InternetFee, billing = property.InternetBillingType },
-            trash = new { feeVnd = property.TrashFee, billing = property.TrashBillingType },
-            parking = new { feeVnd = property.ParkingFee, billing = property.ParkingBillingType },
             curfew = property.CurfewTime?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "none (free hours)",
             sharedWithLandlord = property.SharedWithLandlord, allowPets = property.AllowPets,
             amenities, ward = property.Ward.Name, province = property.Ward.ProvinceName, nearbyCampuses = nearby,
@@ -331,8 +325,9 @@ public sealed class AiService(
         }
 
         var words = description?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length ?? 0;
-        // BR-75, BR-12: đủ độ dài, không chứa số điện thoại hay đường link; sai thì coi như AI lỗi (không trừ lượt).
-        if (description is null || words is < 100 or > 350 || description.Length > 3000 || ListingValidator.ContainsContactInfo(description))
+        // BR-75, BR-12: đủ độ dài, không chứa số điện thoại, đường link hay số tiền; sai thì coi như AI lỗi (không trừ lượt).
+        if (description is null || words is < 100 or > 350 || description.Length > 3000 || ListingValidator.ContainsContactInfo(description)
+            || ListingValidator.ContainsMoneyAmount(description))
         {
             await LogFailureAsync(AiFeature.ListingDescription, caller, null, now, reply, "AI_OUTPUT_INVALID", ct);
             throw Unavailable();
@@ -491,12 +486,14 @@ public sealed class AiService(
     private static GeminiRequest DescriptionPrompt(string factsJson) => new(
         """
         You write rental listing descriptions in English for a student room-finding app in Vietnam.
-        Write 150 to 250 words of plain text in 3 or 4 short paragraphs, friendly and factual, for students.
-        Cover the room, the monthly costs (rent, deposit, electricity, water, internet, trash, parking with how each is billed),
-        the house rules (curfew, living with the landlord, pets), the amenities and every nearby campus with its distance.
-        Use ONLY the facts in the JSON. Do not add amenities, distances, travel times, nearby places, prices, discounts, rules or promises
+        Write 130 to 220 words of plain text in 3 short paragraphs, friendly and factual, for students.
+        Cover the room (type, size, floor, how many people and who may stay), the amenities, the house rules
+        (curfew, living with the landlord, pets) and every nearby campus with its distance.
+        Use ONLY the facts in the JSON. Do not add amenities, distances, travel times, nearby places, rules or promises
         that are not in it, and do not describe furniture, condition, noise or the neighbourhood. Write ward, province and campus names exactly as given, keeping Vietnamese diacritics.
-        Mention prices in VND as given (e.g. 2,500,000 VND/month); a fee of 0 means free. If curfew is "none", say the hours are free.
+        Never mention rent, deposit, electricity, water, internet, trash or parking costs, discounts or any amount of money:
+        the app shows an up-to-date price list next to the description. You may say "see the price list for costs".
+        If curfew is "none", say the hours are free.
         Do not include phone numbers, links, emails, social media, the landlord's name or a street address. No markdown, no headings, no emoji.
         """,
         "Room facts (JSON):\n" + factsJson,
