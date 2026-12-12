@@ -187,6 +187,15 @@ await SeedAdminAsync(app);
 if (isDev)
 {
     app.MapOpenApi();   // /openapi/v1.json
+    // Trang thử API: http://localhost:5163/swagger. Đọc lại /openapi/v1.json ở trên; nút Authorize nhận accessToken khi đăng nhập.
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "RoomMate API v1");
+        options.DocumentTitle = "RoomMate API";
+        options.EnablePersistAuthorization();   // tải lại trang không mất token đã dán
+        options.EnableTryItOutByDefault();
+        options.DisplayRequestDuration();
+    });
 }
 
 app.UseMiddleware<ExceptionMiddleware>();
