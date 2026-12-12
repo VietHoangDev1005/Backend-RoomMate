@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.Mvc;
 using RoomMate.Domain.DTO;
 using RoomMate.Presentation.Filters;
 using RoomMate.Presentation.Middlewares;
+using RoomMate.Presentation.OpenApi;
 using RoomMate.Presentation.Realtime;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -173,7 +174,11 @@ builder.Services.AddControllers(options => options.Filters.Add<ApiResponseFilter
             return new BadRequestObjectResult(
                 APIResponse.Fail("One or more fields are invalid.", 400, new ApiError("VALIDATION_FAILED", errors)));
         });
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<BearerSecurityTransformer>();
+    options.AddOperationTransformer<BearerSecurityTransformer>();
+});
 
 var app = builder.Build();
 
