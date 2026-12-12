@@ -21,7 +21,9 @@ psql -h localhost -U postgres -c "CREATE DATABASE roommate_dev"
 psql -h localhost -U postgres -d roommate_dev -v ON_ERROR_STOP=1 -1 -f database/schema.sql
 ```
 
-3. Chạy API (tài liệu API: `/openapi/v1.json`, kiểm tra sống: `/health`):
+3. Chạy API (thử API trên trình duyệt: http://localhost:5163/swagger; tài liệu API: `/openapi/v1.json`; kiểm tra sống: `/health`).
+   Swagger UI chỉ bật ở môi trường Development. API cần đăng nhập có ổ khóa: gọi `POST /api/auth/login`, chép `content.accessToken`,
+   bấm **Authorize** rồi dán token (không gõ chữ `Bearer`). Token sống 15 phút, hết hạn thì đăng nhập lại.
 
 ```powershell
 dotnet run --project RoomMate.Presentation
@@ -74,7 +76,7 @@ App, web rẽ nhánh và hiển thị lỗi theo `error.code`. Controller chỉ 
 
 ## Chức năng và API
 
-Chi tiết từng API xem ở `/openapi/v1.json`; quy tắc nghiệp vụ xem SRS.
+Chi tiết từng API xem ở Swagger UI (`/swagger`) hoặc `/openapi/v1.json`; quy tắc nghiệp vụ xem SRS.
 
 | Nhóm | Đường dẫn chính |
 |---|---|
